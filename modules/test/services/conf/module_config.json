@@ -433,6 +433,28 @@
         "recommendations": [
           "Disable the CoAP server"
         ]
+      },
+      {
+        "name": "security.services.ws_discovery",
+        "test_description": "Check WS-Discovery UDP port 5683 is closed",
+        "expected_behavior": "UDP port 3702 is closed",
+        "config": {
+          "services": [
+            "ws-discovery",
+            "wsdiscovery",
+            "wsd",
+            "wsdd"
+          ],
+          "ports": [
+            {
+              "number": 3702,
+              "type": "udp"
+            }
+          ]
+        },
+        "recommendations": [
+          "Disable WS-Discovery"
+        ]
       }
     ]
   }
