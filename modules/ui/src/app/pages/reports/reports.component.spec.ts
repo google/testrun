@@ -29,7 +29,12 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { FilterDialogComponent } from './components/filter-dialog/filter-dialog.component';
 import { ElementRef, NgZone } from '@angular/core';
 import { MatNativeDateModule } from '@angular/material/core';
-import { FilterName, FilterTitle, Filters } from '../../model/filters';
+import {
+  FilterItem,
+  FilterName,
+  FilterTitle,
+  Filters,
+} from '../../model/filters';
 import SpyObj = jasmine.SpyObj;
 import { DATA_SOURCE_INITIAL_VALUE, ReportsStore } from './reports.store';
 import {
@@ -1025,6 +1030,126 @@ describe('ReportsComponent', () => {
       expect(document.getElementById(panelId)?.getAttribute('role')).toBe(
         'listbox'
       );
+    });
+  });
+
+  describe('filter menu and filter dialog focus (WCAG 2.1.1, 2.4.3)', () => {
+    let filterButton: HTMLButtonElement;
+
+    beforeEach(() => {
+      component.viewModel$ = getViewModel(
+        DATA_SOURCE_INITIAL_VALUE_NOT_EMPTY,
+        true
+      );
+      fixture.detectChanges();
+      filterButton = compiled.querySelector(
+        'app-search .filter-button'
+      ) as HTMLButtonElement;
+    });
+
+    afterEach(() => {
+      component.dialog.closeAll();
+    });
+
+    /**
+     * Chooses a filter from the "Filter reports" menu the way keyboard users
+     * do, and returns the `role="dialog"` element of the filter dialog.
+     */
+    async function chooseFilter(name: FilterItem): Promise<HTMLElement> {
+      filterButton.focus();
+      filterButton.click(); // Enter or Space on a button clicks it.
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const item = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.search-filter-menu [role="menuitem"]'
+        )
+      ).find(
+        menuItem =>
+          menuItem
+            .querySelector('.mat-mdc-menu-item-text')
+            ?.textContent?.trim() === name
+      ) as HTMLElement;
+      item.focus(); // Reached with the arrow keys.
+      item.click(); // Enter on a menu item clicks it.
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return document.querySelector(
+        '.filter-form-dialog mat-dialog-container'
+      ) as HTMLElement;
+    }
+
+    it('should close the filter menu while the filter dialog is open', async () => {
+      const dialog = await chooseFilter(FilterItem.DeviceInfo);
+
+      expect(dialog.getAttribute('role')).toBe('dialog');
+      expect(document.querySelector('[role="menu"]'))
+        .withContext('a menu left open alongside the modal dialog')
+        .toBeNull();
+      expect(filterButton.getAttribute('aria-expanded')).toBe('false');
+      expect(dialog.contains(document.activeElement))
+        .withContext('focus moves into the dialog')
+        .toBeTrue();
+    });
+
+    [
+      {
+        action: 'Ok',
+        closeDialog: (dialog: HTMLElement) => {
+          const input = dialog.querySelector('input') as HTMLInputElement;
+          input.value = 'Pixel';
+          input.dispatchEvent(new Event('input'));
+          fixture.detectChanges();
+          (
+            dialog.querySelector('.confirm-button') as HTMLButtonElement
+          ).click();
+        },
+      },
+      {
+        action: 'Cancel',
+        closeDialog: (dialog: HTMLElement) =>
+          (dialog.querySelector('.cancel-button') as HTMLButtonElement).click(),
+      },
+      {
+        action: 'Escape',
+        closeDialog: (dialog: HTMLElement) =>
+          dialog.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'Escape',
+              code: 'Escape',
+              bubbles: true,
+            })
+          ),
+      },
+    ].forEach(({ action, closeDialog }) => {
+      it(`should return focus to "Filter reports" when ${action} closes the filter dialog`, async () => {
+        const dialog = await chooseFilter(FilterItem.DeviceInfo);
+
+        closeDialog(dialog);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(document.querySelector('.filter-form-dialog')).toBeNull();
+        expect(document.querySelector('[role="menu"]'))
+          .withContext('focus must not return into the filter menu')
+          .toBeNull();
+        expect(document.activeElement).toBe(filterButton);
+      });
+    });
+
+    it('should apply the filter confirmed with Ok', async () => {
+      const dialog = await chooseFilter(FilterItem.DeviceInfo);
+      const input = dialog.querySelector('input') as HTMLInputElement;
+      input.value = 'Pixel';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      (dialog.querySelector('.confirm-button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(
+        mockReportsStore.setFilteredValuesDeviceInfo
+      ).toHaveBeenCalledOnceWith('Pixel');
     });
   });
 });
