@@ -45,7 +45,7 @@
             "security.services.tftp": "Compliant",
             "security.services.ssdp": "Compliant",
             "security.services.coap": "Compliant",
-            "security.services.ws-discovery": "Compliant"
+            "security.services.ws_discovery": "Compliant"
         }
     },
 
@@ -61,7 +61,9 @@
             "security.services.imap": "Non-Compliant",
             "security.services.snmpv3": "Non-Compliant",
             "security.services.tftp": "Non-Compliant",
-            "security.services.ssdp": "Non-Compliant"
+            "security.services.ssdp": "Non-Compliant",
+            "security.services.coap": "Non-Compliant",
+            "security.services.ws-discovery": "Non-Compliant"
         }
     },
 

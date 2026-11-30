@@ -292,7 +292,7 @@
           "result": "Compliant"
         },
         {
-          "name": "security.services.ws-discovery",
+          "name": "security.services.ws_discovery",
           "description": "Check WS-Discovery UDP port 3702 is closed",
           "expected_behavior": "UDP port 3702 is closed",
           "required_result": "Required",
