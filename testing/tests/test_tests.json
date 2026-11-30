@@ -63,7 +63,7 @@
             "security.services.tftp": "Non-Compliant",
             "security.services.ssdp": "Non-Compliant",
             "security.services.coap": "Non-Compliant",
-            "security.services.ws-discovery": "Non-Compliant"
+            "security.services.ws_discovery": "Non-Compliant"
         }
     },
 
