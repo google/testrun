@@ -70,7 +70,7 @@ socat UDP4-RECVFROM:1900,reuseaddr,fork SYSTEM:'cat >/dev/null; printf "HTTP/1.1
 
 # Start CoAP service
 echo "Stating CoAP on UDP port 5683"
-socat UDP4-RECVFROM:5683,reuseaddr,fork SYSTEM:'cat >/dev/null; printf "\140]105\000\001"' &
+socat UDP4-RECVFROM:5683,reuseaddr,fork SYSTEM:'cat >/dev/null; printf "\140\105\000\001"' &
 
 # Start WS-Discovery service
 echo "Starting WS-Discovery on UDP port 3702"
