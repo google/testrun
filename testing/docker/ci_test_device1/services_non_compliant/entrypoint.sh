@@ -72,6 +72,10 @@ socat UDP4-RECVFROM:1900,reuseaddr,fork SYSTEM:'cat >/dev/null; printf "HTTP/1.1
 echo "Stating CoAP on UDP port 5683"
 socat UDP4-RECVFROM:5683,reuseaddr,fork SYSTEM:'cat >/dev/null; printf "\140]105\000\001"' &
 
+# Start WS-Discovery service
+echo "Starting WS-Discovery on UDP port 3702"
+socat UDP4-RECVFROM:3702,reuseaddr,fork SYSTEM:'cat >/dev/null; printf "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:wsa=\"http://schemas.xmlsoap.org/ws/2004/08/addressing\" xmlns:wsd=\"http://schemas.xmlsoap.org/ws/2005/04/discovery\"><soap:Header><wsa:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/ProbeMatches</wsa:Action></soap:Header><soap:Body><wsd:ProbeMatches/></soap:Body></soap:Envelope>"' &
+
 # Start NTP service 
 echo "Starting NTP service"
 service ntp start
