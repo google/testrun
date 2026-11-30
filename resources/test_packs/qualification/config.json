@@ -162,6 +162,10 @@
           "required_result": "Required"
         },
         {
+          "name": "security.services.ws_discovery",
+          "required_result": "Required"
+        },
+        {
           "name": "protocol.services.bacnet",
           "required_result": "Informational"
         },
