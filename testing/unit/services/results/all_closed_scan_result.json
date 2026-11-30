@@ -145,5 +145,12 @@
     "state": "closed",
     "service": "coap",
     "version": ""
+  },
+  "3702udp": {
+    "number": "3702",
+    "tcp_udp": "udp",
+    "state": "closed",
+    "service": "ws-discovery",
+    "version": ""
   }
 }
