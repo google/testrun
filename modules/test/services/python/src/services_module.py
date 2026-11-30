@@ -484,3 +484,14 @@ class ServicesModule(TestModule):
     return (False,
                   f'''Found CoAP service found on port
                   {', '.join(open_ports)}''')
+
+
+  def _security_services_ws_discovery(self, config):
+    LOGGER.info('Running security.services.ws_discovery')
+
+    open_ports = self._check_results(config['ports'], config['services'])
+    if len(open_ports) == 0:
+      return True, 'No WS-Discovery server found'
+    return (False,
+                  f'''Found WS-Discovery found on port
+                  {', '.join(open_ports)}''')
