@@ -29,7 +29,12 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { FilterDialogComponent } from './components/filter-dialog/filter-dialog.component';
 import { ElementRef, NgZone } from '@angular/core';
 import { MatNativeDateModule } from '@angular/material/core';
-import { FilterName, FilterTitle, Filters } from '../../model/filters';
+import {
+  DateRange,
+  FilterName,
+  FilterTitle,
+  Filters,
+} from '../../model/filters';
 import SpyObj = jasmine.SpyObj;
 import { DATA_SOURCE_INITIAL_VALUE, ReportsStore } from './reports.store';
 import {
@@ -361,14 +366,47 @@ describe('ReportsComponent', () => {
       );
     });
 
-    describe('#focusNextButton', () => {
+    describe('#focusNextButton (WCAG 2.4.3)', () => {
+      let sidebarButton: HTMLButtonElement;
+
       beforeEach(() => {
         component.viewModel$ = getViewModel(
           DATA_SOURCE_INITIAL_VALUE_NOT_EMPTY,
           true
         );
         fixture.detectChanges();
+        // The Reports button of the app sidebar, where focus used to jump.
+        sidebarButton = document.createElement('button');
+        sidebarButton.classList.add('app-sidebar-button-reports');
+        document.body.appendChild(sidebarButton);
       });
+
+      afterEach(() => {
+        sidebarButton.remove();
+      });
+
+      /** Report rows, without their metadata detail rows. */
+      function reportRows(): HTMLElement[] {
+        return Array.from(
+          compiled.querySelectorAll<HTMLElement>('tbody tr:not(.detail-row)')
+        );
+      }
+
+      /** Marks the row of the report being deleted, as clicking it does. */
+      function selectRow(row: HTMLElement): void {
+        row.classList.add('report-selected');
+      }
+
+      /**
+       * Expects `element` to get focus at once, while the deleted row is still
+       * rendered, and to keep it. `tick` also runs rxjs' `setInterval`-based
+       * timers, which `flush` skips.
+       */
+      function expectFocusToMoveTo(element: Element | null): void {
+        expect(document.activeElement).withContext('at once').toBe(element);
+        tick(1000);
+        expect(document.activeElement).withContext('afterwards').toBe(element);
+      }
 
       it('should focus next active element if exist', fakeAsync(() => {
         const row = window.document.querySelector('tbody tr') as HTMLElement;
@@ -388,24 +426,161 @@ describe('ReportsComponent', () => {
         expect(buttonFocusSpy).toHaveBeenCalled();
       }));
 
-      it('should focus navigation button if next active element does not exist', fakeAsync(() => {
-        const button = document.createElement('BUTTON');
-        button.classList.add('app-sidebar-button-reports');
-        document.querySelector('body')?.appendChild(button);
-        const buttonFocusSpy = spyOn(button, 'focus');
+      it('should focus the link of the next report', fakeAsync(() => {
+        const [first, second] = reportRows();
+        selectRow(first);
 
         component.focusNextButton();
 
-        tick(50);
+        expectFocusToMoveTo(second.querySelector('a'));
+      }));
 
-        expect(buttonFocusSpy).toHaveBeenCalled();
+      it('should focus the link of the previous report, not the sidebar, when the last report is deleted', fakeAsync(() => {
+        const rows = reportRows();
+        selectRow(rows[rows.length - 1]);
+
+        component.focusNextButton();
+
+        expectFocusToMoveTo(rows[rows.length - 2].querySelector('a'));
+        expect(document.activeElement).not.toBe(sidebarButton);
+      }));
+
+      it('should focus the "Reports" heading, not the sidebar, when the only report is deleted', fakeAsync(() => {
+        component.viewModel$ = getViewModel(
+          new MatTableDataSource<HistoryTestrun>([FORMATTED_HISTORY[0]]),
+          true
+        );
+        fixture.detectChanges();
+        const [row] = reportRows();
+        selectRow(row);
+
+        component.focusNextButton();
+
+        const heading = compiled.querySelector('h2#reports-heading');
+        expect(heading?.textContent?.trim()).toBe('Reports');
+        expectFocusToMoveTo(heading);
+        expect(document.activeElement).not.toBe(sidebarButton);
       }));
     });
 
-    it('#removeDevice should call delete report', () => {
-      const data = HISTORY[0];
-      component.removeReport(data);
-      expect(mockReportsStore.deleteReport).toHaveBeenCalledWith('/report/123');
+    describe('#removeReport', () => {
+      /** Makes the store report the deletion as confirmed by the server. */
+      function confirmDeletions(): void {
+        (mockReportsStore.deleteReport as jasmine.Spy).and.callFake(
+          (params?: { onDelete?: () => void }) => params?.onDelete?.()
+        );
+      }
+
+      it('#removeDevice should call delete report', () => {
+        const data = HISTORY[0];
+        component.removeReport(data);
+        expect(mockReportsStore.deleteReport).toHaveBeenCalledWith(
+          jasmine.objectContaining({ url: '/report/123' })
+        );
+      });
+
+      it('should move focus off the deleted report and politely announce "Report deleted" once the server deletes it (WCAG 4.1.3)', () => {
+        confirmDeletions();
+        const focusSpy = spyOn(component, 'focusNextButton');
+
+        component.removeReport(HISTORY[0]);
+
+        expect(focusSpy).toHaveBeenCalledTimes(1);
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'Report deleted',
+          'polite'
+        );
+      });
+
+      it('should neither move focus nor announce while the deletion is pending or after it fails', () => {
+        const focusSpy = spyOn(component, 'focusNextButton');
+
+        component.removeReport(HISTORY[0]);
+
+        expect(focusSpy).not.toHaveBeenCalled();
+        expect(mockLiveAnnouncer.announce).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('filter announcements (WCAG 4.1.3)', () => {
+      beforeEach(() => {
+        component.viewModel$ = getViewModel(
+          DATA_SOURCE_INITIAL_VALUE_NOT_EMPTY,
+          true
+        );
+        fixture.detectChanges();
+      });
+
+      /** Opens a filter dialog that closes with `result`, as "Ok" or "Cancel" do. */
+      function closeFilterDialogWith(
+        filter: FilterName,
+        result?: Partial<Filters>
+      ): void {
+        spyOn(component.dialog, 'open').and.returnValue({
+          afterClosed: () => of(result),
+        } as MatDialogRef<typeof FilterDialogComponent>);
+        component.openFilter({
+          event: {
+            currentTarget: null,
+            stopPropagation: () => undefined,
+            preventDefault: () => undefined,
+          } as Event,
+          filter,
+          title: '',
+          filterOpened: false,
+        });
+      }
+
+      it('should politely announce a filter applied with "Ok" by its chip label', () => {
+        closeFilterDialogWith(FilterName.Kernel, {
+          ...new Filters(),
+          kernel: '6.8',
+        });
+
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'Filter applied: Kernel: 6.8',
+          'polite'
+        );
+      });
+
+      it('should announce every selected result', () => {
+        closeFilterDialogWith(FilterName.Results, {
+          ...new Filters(),
+          results: ['Compliant', 'Non-Compliant'],
+        });
+
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'Filter applied: Result: Compliant, Non-Compliant',
+          'polite'
+        );
+      });
+
+      it('should announce the selected dates', () => {
+        closeFilterDialogWith(FilterName.Started, {
+          ...new Filters(),
+          dateRange: Object.assign(new DateRange(), {
+            start: new Date(2023, 5, 21),
+            end: new Date(2023, 5, 22),
+          }),
+        });
+
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'Filter applied: Started: 6/21/2023 - 6/22/2023',
+          'polite'
+        );
+      });
+
+      it('should not announce a filter when the dialog is cancelled', () => {
+        closeFilterDialogWith(FilterName.Kernel, undefined);
+
+        expect(mockLiveAnnouncer.announce).not.toHaveBeenCalled();
+      });
+
+      it('should not announce an empty filter as applied', () => {
+        closeFilterDialogWith(FilterName.Kernel, new Filters());
+
+        expect(mockLiveAnnouncer.announce).not.toHaveBeenCalled();
+      });
     });
 
     describe('search query methods', () => {

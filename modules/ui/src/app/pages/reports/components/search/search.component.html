@@ -51,6 +51,7 @@ limitations under the License.
           {{ getFilterChipLabel(item.key, item.value) }}
         </span>
         <button
+          #chipRemoveButton
           type="button"
           class="filter-chip-remove"
           [attr.aria-label]="getRemoveFilterAriaLabel(item.key, item.value)"

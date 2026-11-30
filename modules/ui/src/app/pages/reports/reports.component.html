@@ -16,7 +16,9 @@ limitations under the License.
 @if (viewModel$ | async; as vm) {
   @if (vm.dataLoaded) {
     <mat-toolbar class="history-toolbar">
-      <h2 id="reports-heading" class="title" tabindex="-1">Reports</h2>
+      <h2 #reportsHeading id="reports-heading" class="title" tabindex="-1">
+        Reports
+      </h2>
     </mat-toolbar>
     <app-search
       *ngIf="
