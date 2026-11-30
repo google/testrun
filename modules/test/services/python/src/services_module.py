@@ -476,7 +476,7 @@ class ServicesModule(TestModule):
                   {', '.join(open_ports)}''')
 
   def _security_services_coap(self, config):
-    LOGGER.info('Running security.services.ssdp')
+    LOGGER.info('Running security.services.coap')
 
     open_ports = self._check_results(config['ports'], config['services'])
     if len(open_ports) == 0:
