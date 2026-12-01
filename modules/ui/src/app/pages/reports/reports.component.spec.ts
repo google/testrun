@@ -973,6 +973,16 @@ describe('ReportsComponent', () => {
         expect(link).toBeTruthy();
       });
 
+      it('should name the report pdf link by its action, file type, and testrun', () => {
+        const link = compiled.querySelector(
+          'td.mat-column-report a.download-report-link'
+        ) as HTMLAnchorElement;
+
+        expect(link.getAttribute('aria-label')).toBe(
+          'Download PDF report for Testrun # Delta 03-DIN-SRC 1.2.2 23 Jun 2023 10:11'
+        );
+      });
+
       it('should have report zip link', () => {
         const link = compiled.querySelector('app-download-report-zip');
 
