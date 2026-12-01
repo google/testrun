@@ -26,9 +26,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { MatMenuModule, MenuCloseReason } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { FocusMonitor, LiveAnnouncer } from '@angular/cdk/a11y';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   DateRange,
   FilterName,
@@ -69,8 +69,8 @@ export class SearchComponent {
 
   readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   readonly filterButton = viewChild('filterButton', { read: ElementRef });
+  readonly menuTrigger = viewChild.required<MatMenuTrigger>('menuTrigger');
   private readonly liveAnnouncer = inject(LiveAnnouncer, { optional: true });
-  private readonly focusMonitor = inject(FocusMonitor);
 
   public readonly FilterName = FilterName;
   public readonly FilterTitle = FilterTitle;
@@ -78,7 +78,6 @@ export class SearchComponent {
   inputValue: string = '';
   isFocused: boolean = false;
   isMenuOpened: boolean = false;
-  private lastCloseReason?: MenuCloseReason;
   filterMenuItems: FilterMenuItem[] = [
     {
       displayName: FilterItem.Started,
@@ -126,22 +125,6 @@ export class SearchComponent {
       title: FilterTitle.Kernel,
     },
   ];
-
-  onMenuClosed(reason?: MenuCloseReason): void {
-    if (reason !== undefined) {
-      this.lastCloseReason = reason;
-    }
-    this.isMenuOpened = false;
-    if (this.lastCloseReason === 'keydown') {
-      this.lastCloseReason = undefined;
-      setTimeout(() => {
-        const button = this.filterButton();
-        if (button?.nativeElement) {
-          this.focusMonitor.focusVia(button, 'keyboard');
-        }
-      });
-    }
-  }
 
   focusInput(): void {
     this.searchInput()?.nativeElement.focus();
@@ -508,6 +491,10 @@ export class SearchComponent {
     const trigger = this.filterButton()?.nativeElement
       ? new ElementRef(this.filterButton()!.nativeElement)
       : new ElementRef(event.currentTarget);
+    // Closes the menu before the dialog opens, so that no `role="menu"` stays
+    // open next to the `role="dialog"`. The menu returns focus to "Filter
+    // reports", where the dialog then returns focus when it closes.
+    this.menuTrigger().closeMenu();
     this.emitOpenFilter.emit({
       event: {
         ...event,
