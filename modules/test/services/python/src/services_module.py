@@ -170,10 +170,11 @@ class ServicesModule(TestModule):
     self._udp_scan_thread.daemon = True
 
     self._tcp_scan_thread.start()
-    self._udp_scan_thread.start()
+    while self._tcp_scan_thread.is_alive():
+      time.sleep(1)
 
-    while (self._tcp_scan_thread.is_alive()
-           or self._udp_scan_thread.is_alive()):
+    self._udp_scan_thread.start()
+    while self._udp_scan_thread.is_alive():
       time.sleep(1)
 
     LOGGER.debug('TCP scan results: ' + str(self._scan_tcp_results))
