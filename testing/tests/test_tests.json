@@ -44,8 +44,7 @@
             "security.services.vnc": "Compliant",
             "security.services.tftp": "Compliant",
             "security.services.ssdp": "Compliant",
-            "security.services.coap": "Compliant",
-            "security.services.ws_discovery": "Compliant"
+            "security.services.coap": "Compliant"
         }
     },
 
