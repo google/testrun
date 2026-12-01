@@ -253,8 +253,10 @@ class ServicesModule(TestModule):
       port_list = ','.join(ports)
       LOGGER.info(f'Running nmap UDP port scan for {self._device_ipv4_addr}')
       LOGGER.info('UDP ports: ' + str(port_list))
-      nmap_results = util.run_command( # pylint: disable=E1120
-          f'nmap -sU -sV -p {port_list} -oX - {self._device_ipv4_addr}')[0]
+      nmap_cmd = (
+          f'nmap -sU -sV -T4 --version-intensity 0 -p {port_list} '
+          f'-oX - {self._device_ipv4_addr}')
+      nmap_results = util.run_command(nmap_cmd)[0]  # pylint: disable=E1120
       LOGGER.info('UDP port scan complete')
       LOGGER.debug(f'UDP Scan results raw: {nmap_results}')
       nmap_results_json = self._nmap_results_to_json(nmap_results)
@@ -303,19 +305,20 @@ class ServicesModule(TestModule):
     port_result = {port_json['@portid'] + port['tcp_udp']: port}
     return port_result
 
-  def _check_results(self, ports, services):
+  def _check_results(self, ports, services, target_states=('open',)):
 
     LOGGER.info('Checking results')
 
     match_ports = []
 
     for open_port, open_port_info in self._scan_results.items():
-
+      port_allowed = False
       for port in ports:
         allowed = 'allowed' in port and port['allowed']
         if (int(open_port_info['number']) == int(port['number'])
             and open_port_info['tcp_udp'] == port['type']
-            and open_port_info['state'] == 'open'):
+            and open_port_info['state'] in target_states):
+          port_allowed = allowed
           LOGGER.debug('Found open port: ' + str(port['number']) + '/' +
                        open_port_info['tcp_udp'] + ' = ' +
                        open_port_info['state'])
@@ -325,11 +328,11 @@ class ServicesModule(TestModule):
 
       if (open_port_info['service'] in services
           and (open_port_info['number'] + '/' + open_port_info['tcp_udp'])
-          not in match_ports and open_port_info['state'] == 'open'):
+          not in match_ports and open_port_info['state'] in target_states):
         LOGGER.debug('Found service ' + open_port_info['service'] +
                      ' on port ' + str(open_port) + '/' +
                      open_port_info['tcp_udp'])
-        if not allowed:
+        if not port_allowed:
           match_ports.append(open_port_info['number'] + '/' +
                              open_port_info['tcp_udp'])
 
@@ -468,30 +471,35 @@ class ServicesModule(TestModule):
   def _security_services_ssdp(self, config):
     LOGGER.info('Running security.services.ssdp')
 
-    open_ports = self._check_results(config['ports'], config['services'])
+    open_ports = self._check_results(
+        config['ports'],
+        config['services'],
+        target_states=('open', 'filtered', 'open|filtered'))
     if len(open_ports) == 0:
       return True, 'No SSDP/UPnP server found'
-    return (False,
-                  f'''Found SSDP/UPnP service found on port
-                  {', '.join(open_ports)}''')
+    ports_str = ', '.join(open_ports)
+    return False, f'Found SSDP/UPnP service on port {ports_str}'
 
   def _security_services_coap(self, config):
     LOGGER.info('Running security.services.coap')
 
-    open_ports = self._check_results(config['ports'], config['services'])
+    open_ports = self._check_results(
+        config['ports'],
+        config['services'],
+        target_states=('open', 'filtered', 'open|filtered'))
     if len(open_ports) == 0:
       return True, 'No CoAP server found'
-    return (False,
-                  f'''Found CoAP service found on port
-                  {', '.join(open_ports)}''')
-
+    ports_str = ', '.join(open_ports)
+    return False, f'Found CoAP service on port {ports_str}'
 
   def _security_services_ws_discovery(self, config):
     LOGGER.info('Running security.services.ws_discovery')
 
-    open_ports = self._check_results(config['ports'], config['services'])
+    open_ports = self._check_results(
+        config['ports'],
+        config['services'],
+        target_states=('open', 'filtered', 'open|filtered'))
     if len(open_ports) == 0:
       return True, 'No WS-Discovery server found'
-    return (False,
-                  f'''Found WS-Discovery found on port
-                  {', '.join(open_ports)}''')
+    ports_str = ', '.join(open_ports)
+    return False, f'Found WS-Discovery service on port {ports_str}'
