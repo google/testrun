@@ -14,17 +14,20 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 <div class="search-field" [class.focused]="isFocused">
+  <!-- The menu trigger sets aria-haspopup, aria-expanded, and aria-controls
+       on this button, and returns focus to it when the menu closes. -->
   <button
     type="button"
     mat-icon-button
     #filterButton
+    #menuTrigger="matMenuTrigger"
     class="filter-button"
     [class.active]="isMenuOpened"
-    (click)="menuTrigger.toggleMenu()"
+    [matMenuTriggerFor]="filterMenu"
+    (menuOpened)="isMenuOpened = true"
+    (menuClosed)="isMenuOpened = false"
     matTooltip="Filter reports"
-    aria-label="Filter reports"
-    aria-haspopup="menu"
-    [attr.aria-expanded]="isMenuOpened">
+    aria-label="Filter reports">
     <mat-icon
       fontSet="material-icons-outlined"
       class="filter-icon"
@@ -32,14 +35,6 @@ limitations under the License.
       filter_alt
     </mat-icon>
   </button>
-
-  <div
-    aria-hidden="true"
-    class="search-menu-trigger"
-    #menuTrigger="matMenuTrigger"
-    [matMenuTriggerFor]="filterMenu"
-    (menuOpened)="isMenuOpened = true"
-    (menuClosed)="onMenuClosed()"></div>
 
   <div class="search-content">
     @for (item of getActiveFilters(); track getChipTrackId(item)) {
@@ -105,8 +100,7 @@ limitations under the License.
   #filterMenu="matMenu"
   class="search-filter-menu"
   yPosition="below"
-  [overlapTrigger]="false"
-  (closed)="onMenuClosed($event)">
+  [overlapTrigger]="false">
   @for (menuItem of filterMenuItems; track menuItem.name) {
     <button
       mat-menu-item

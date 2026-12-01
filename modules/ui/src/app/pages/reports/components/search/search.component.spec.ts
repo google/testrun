@@ -13,21 +13,33 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import {
-  ComponentFixture,
-  TestBed,
-  fakeAsync,
-  tick,
-} from '@angular/core/testing';
-import { FocusMonitor } from '@angular/cdk/a11y';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ESCAPE, TAB } from '@angular/cdk/keycodes';
 import { SearchComponent } from './search.component';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import {
   DateRange,
+  FilterItem,
   FilterName,
   FilterTitle,
   Filters,
 } from '../../../../model/filters';
+
+/** Dispatches a keydown like the browser does; CDK key managers read `keyCode`. */
+function pressKey(
+  target: Element,
+  key: string,
+  keyCode: number
+): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    keyCode,
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
 
 describe('SearchComponent', () => {
   let component: SearchComponent;
@@ -593,61 +605,134 @@ describe('SearchComponent', () => {
     });
   });
 
-  describe('Menu close & focus management', () => {
-    it('should set isMenuOpened to false and restore focus to filter button when closed via keydown', fakeAsync(() => {
-      const focusMonitor = TestBed.inject(FocusMonitor);
-      spyOn(focusMonitor, 'focusVia');
+  describe('"Filter reports" menu button (WAI-ARIA menu button pattern)', () => {
+    let filterButton: HTMLButtonElement;
 
-      component.isMenuOpened = true;
-      component.onMenuClosed('keydown');
+    /** Opens the filter menu the way users do: by activating "Filter reports". */
+    async function openMenu(): Promise<HTMLElement> {
+      filterButton.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return document.querySelector(
+        '.search-filter-menu[role="menu"]'
+      ) as HTMLElement;
+    }
 
-      expect(component.isMenuOpened).toBeFalse();
-      tick();
+    /** The menu item that opens the filter with the given visible name. */
+    function menuItem(name: FilterItem): HTMLElement {
+      return Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.search-filter-menu [role="menuitem"]'
+        )
+      ).find(
+        item =>
+          item.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim() ===
+          name
+      ) as HTMLElement;
+    }
 
-      const button = component.filterButton();
-      expect(focusMonitor.focusVia).toHaveBeenCalledWith(button!, 'keyboard');
-    }));
+    beforeEach(() => {
+      filterButton = compiled.querySelector(
+        '.filter-button'
+      ) as HTMLButtonElement;
+    });
 
-    it('should not restore focus to filter button when closed via click', fakeAsync(() => {
-      const focusMonitor = TestBed.inject(FocusMonitor);
-      spyOn(focusMonitor, 'focusVia');
+    it('should report the menu state on the "Filter reports" button itself', async () => {
+      expect(filterButton.getAttribute('aria-haspopup')).toBe('menu');
+      expect(filterButton.getAttribute('aria-expanded')).toBe('false');
+      expect(filterButton.hasAttribute('aria-controls'))
+        .withContext('no reference to a missing menu')
+        .toBeFalse();
 
-      component.isMenuOpened = true;
-      component.onMenuClosed('click');
+      const menu = await openMenu();
 
-      expect(component.isMenuOpened).toBeFalse();
-      tick();
+      expect(filterButton.getAttribute('aria-expanded')).toBe('true');
+      expect(filterButton.getAttribute('aria-controls')).toBe(menu.id);
+    });
 
-      expect(focusMonitor.focusVia).not.toHaveBeenCalled();
-    }));
+    it('should not split the menu trigger onto an element hidden from assistive technology', () => {
+      const triggers = compiled.querySelectorAll('.mat-mdc-menu-trigger');
 
-    it('should not restore focus to filter button when closed via tab', fakeAsync(() => {
-      const focusMonitor = TestBed.inject(FocusMonitor);
-      spyOn(focusMonitor, 'focusVia');
+      expect(triggers.length).toBe(1);
+      expect(triggers[0]).toBe(filterButton);
+      expect(
+        compiled.querySelector(
+          '[aria-hidden="true"]:is([aria-haspopup], [aria-expanded], [aria-controls])'
+        )
+      )
+        .withContext('a popup trigger that screen readers cannot perceive')
+        .toBeNull();
+    });
 
-      component.isMenuOpened = true;
-      component.onMenuClosed('tab');
+    it('should close the menu on Escape and return focus to "Filter reports"', async () => {
+      const menu = await openMenu();
+      expect(filterButton.classList)
+        .withContext('shown as pressed while the menu is open')
+        .toContain('active');
 
-      expect(component.isMenuOpened).toBeFalse();
-      tick();
+      pressKey(menu, 'Escape', ESCAPE);
+      fixture.detectChanges();
+      await fixture.whenStable();
 
-      expect(focusMonitor.focusVia).not.toHaveBeenCalled();
-    }));
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(filterButton.getAttribute('aria-expanded')).toBe('false');
+      expect(filterButton.classList).not.toContain('active');
+      expect(document.activeElement).toBe(filterButton);
+    });
 
-    it('should handle menuClosed from trigger without overriding keydown reason', fakeAsync(() => {
-      const focusMonitor = TestBed.inject(FocusMonitor);
-      spyOn(focusMonitor, 'focusVia');
+    it('should close the menu on Tab and return focus to "Filter reports", so that focus moves on from it', async () => {
+      await openMenu();
 
-      component.isMenuOpened = true;
-      component.onMenuClosed('keydown');
-      component.onMenuClosed();
+      const event = pressKey(menuItem(FilterItem.Started), 'Tab', TAB);
+      fixture.detectChanges();
 
-      expect(component.isMenuOpened).toBeFalse();
-      tick();
+      expect(filterButton.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement)
+        .withContext('the browser moves focus on from "Filter reports"')
+        .toBe(filterButton);
+      expect(event.defaultPrevented)
+        .withContext('Tab keeps its default action')
+        .toBeFalse();
+    });
 
-      const button = component.filterButton();
-      expect(focusMonitor.focusVia).toHaveBeenCalledWith(button!, 'keyboard');
-    }));
+    it('should close the menu when a filter is chosen, so that it never stays open behind the filter dialog', async () => {
+      const emitSpy = spyOn(component.emitOpenFilter, 'emit');
+      await openMenu();
+
+      menuItem(FilterItem.DeviceInfo).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(emitSpy).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({
+          filter: FilterName.DeviceInfo,
+          title: FilterTitle.DeviceInfo,
+        })
+      );
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(filterButton.getAttribute('aria-expanded')).toBe('false');
+      expect(filterButton.hasAttribute('aria-controls'))
+        .withContext('no reference to the closed menu')
+        .toBeFalse();
+    });
+
+    it('should move focus to "Filter reports" before the filter dialog opens, so that the dialog returns focus there', async () => {
+      const focusedWhenDialogOpens: (Element | null)[] = [];
+      spyOn(component.emitOpenFilter, 'emit').and.callFake(() => {
+        focusedWhenDialogOpens.push(document.activeElement);
+      });
+      await openMenu();
+      const deviceItem = menuItem(FilterItem.DeviceInfo);
+      deviceItem.focus(); // Reached with the arrow keys.
+
+      deviceItem.click(); // Enter on a menu item clicks it.
+
+      expect(focusedWhenDialogOpens)
+        .withContext(
+          'MatDialog returns focus to the element focused when it opens'
+        )
+        .toEqual([filterButton]);
+    });
   });
 
   describe('DOM rendering', () => {
