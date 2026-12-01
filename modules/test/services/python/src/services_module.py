@@ -503,3 +503,4 @@ class ServicesModule(TestModule):
       return True, 'No WS-Discovery server found'
     ports_str = ', '.join(open_ports)
     return False, f'Found WS-Discovery service on port {ports_str}'
+
