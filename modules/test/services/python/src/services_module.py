@@ -255,7 +255,7 @@ class ServicesModule(TestModule):
       LOGGER.info(f'Running nmap UDP port scan for {self._device_ipv4_addr}')
       LOGGER.info('UDP ports: ' + str(port_list))
       nmap_cmd = (
-          f'nmap -sU -sV -T4 --version-intensity 0 -p {port_list} '
+          f'nmap -sU -sV -Pn -n -T4 --version-intensity 0 -p {port_list} '
           f'-oX - {self._device_ipv4_addr}')
       nmap_results = util.run_command(nmap_cmd)[0]  # pylint: disable=E1120
       LOGGER.info('UDP port scan complete')
