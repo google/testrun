@@ -74,7 +74,7 @@ socat UDP4-RECVFROM:5683,reuseaddr,fork SYSTEM:'cat >/dev/null; printf "\140\105
 
 # Start WS-Discovery service
 echo "Starting WS-Discovery on UDP port 3702"
-socat -u UDP4-RECV:3702,reuseaddr CREATE:/dev/null &
+wsdd2 -w -u -i eth0 &
 
 # Start NTP service 
 echo "Starting NTP service"
