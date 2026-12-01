@@ -72,10 +72,6 @@ socat UDP4-RECVFROM:1900,reuseaddr,fork SYSTEM:'cat >/dev/null; printf "HTTP/1.1
 echo "Stating CoAP on UDP port 5683"
 socat UDP4-RECVFROM:5683,reuseaddr,fork SYSTEM:'cat >/dev/null; printf "\140\105\000\001"' &
 
-# Start WS-Discovery service
-echo "Starting WS-Discovery on UDP port 3702"
-wsdd2 -w -u -i eth0 &
-
 # Start NTP service 
 echo "Starting NTP service"
 service ntp start
