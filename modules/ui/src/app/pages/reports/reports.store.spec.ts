@@ -192,7 +192,7 @@ describe('ReportsStore', () => {
         store.overrideSelector(selectReports, [...HISTORY]);
         store.refreshState();
 
-        reportsStore.deleteReport('/report/1234');
+        reportsStore.deleteReport({ url: '/report/1234', onDelete: () => {} });
 
         expect(store.dispatch).toHaveBeenCalledWith(
           setReports({ reports: HISTORY_AFTER_REMOVE })
@@ -205,12 +205,44 @@ describe('ReportsStore', () => {
         store.overrideSelector(selectReports, [...HISTORY_AFTER_REMOVE]);
         store.refreshState();
 
-        reportsStore.deleteReport('/report/12345');
+        reportsStore.deleteReport({
+          url: '/report/12345',
+          onDelete: () => {},
+        });
 
         expect(store.dispatch).toHaveBeenCalledWith(
           setReports({ reports: [HISTORY_AFTER_REMOVE[0]] })
         );
         done();
+      });
+
+      it('should call onDelete once the report is deleted, before it is removed', () => {
+        mockService.deleteReport.and.returnValue(of(true));
+        store.overrideSelector(selectReports, [...HISTORY]);
+        store.refreshState();
+        const onDelete = jasmine.createSpy('onDelete').and.callFake(() => {
+          // The report's row is still rendered, so focus can move off it.
+          expect(store.dispatch).not.toHaveBeenCalled();
+        });
+
+        reportsStore.deleteReport({ url: '/report/1234', onDelete });
+
+        expect(onDelete).toHaveBeenCalledTimes(1);
+        expect(store.dispatch).toHaveBeenCalledWith(
+          setReports({ reports: HISTORY_AFTER_REMOVE })
+        );
+      });
+
+      it('should not call onDelete when the report is not deleted', () => {
+        mockService.deleteReport.and.returnValue(of(false));
+        store.overrideSelector(selectReports, [...HISTORY]);
+        store.refreshState();
+        const onDelete = jasmine.createSpy('onDelete');
+
+        reportsStore.deleteReport({ url: '/report/1234', onDelete });
+
+        expect(onDelete).not.toHaveBeenCalled();
+        expect(store.dispatch).not.toHaveBeenCalled();
       });
     });
 

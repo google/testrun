@@ -20,6 +20,7 @@ import {
   Input,
   Output,
   viewChild,
+  viewChildren,
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -70,6 +71,8 @@ export class SearchComponent {
   readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   readonly filterButton = viewChild('filterButton', { read: ElementRef });
   readonly menuTrigger = viewChild.required<MatMenuTrigger>('menuTrigger');
+  readonly chipRemoveButtons =
+    viewChildren<ElementRef<HTMLButtonElement>>('chipRemoveButton');
   private readonly liveAnnouncer = inject(LiveAnnouncer, { optional: true });
 
   public readonly FilterName = FilterName;
@@ -406,6 +409,10 @@ export class SearchComponent {
     const filterKey = key as keyof Filters;
     const filterValue = value !== undefined ? value : this.filters[filterKey];
     const filterLabel = this.getFilterChipLabel(key, filterValue);
+    const nextFocus = this.getFocusAfterChipRemoval({
+      key,
+      value: filterValue,
+    });
 
     switch (key) {
       case FilterName.DeviceInfo:
@@ -451,6 +458,32 @@ export class SearchComponent {
     }
     this.filterCleared.emit(this.filters);
     this.liveAnnouncer?.announce(`Filter removed: ${filterLabel}`, 'polite');
+    nextFocus?.focus();
+  }
+
+  /**
+   * Where focus goes when `chip` is removed while its remove button has focus,
+   * so that focus does not drop to `<body>` with the button (WCAG 2.4.3): the
+   * next chip's remove button, else the previous one's, else the search input.
+   * `null` when focus is elsewhere, e.g. in the search input after Backspace.
+   */
+  private getFocusAfterChipRemoval(chip: ActiveFilterItem): HTMLElement | null {
+    const chipId = this.getChipTrackId(chip);
+    const index = this.getActiveFilters().findIndex(
+      item => this.getChipTrackId(item) === chipId
+    );
+    const buttons = this.chipRemoveButtons().map(
+      ({ nativeElement }) => nativeElement
+    );
+    if (index === -1 || buttons[index] !== document.activeElement) {
+      return null;
+    }
+    return (
+      buttons[index + 1] ??
+      buttons[index - 1] ??
+      this.searchInput()?.nativeElement ??
+      null
+    );
   }
 
   clearAll(event?: Event): void {
@@ -475,6 +508,9 @@ export class SearchComponent {
     this.searchQueryChanged.emit('');
     this.filterCleared.emit(this.filters);
     this.liveAnnouncer?.announce('All filters cleared', 'polite');
+    // "Clear all" is removed with the chips; keep focus in the search field
+    // instead of dropping it to `<body>` (WCAG 2.4.3).
+    this.focusInput();
   }
 
   openFilterMenu(filter: FilterName, title: FilterTitle, event: Event): void {
