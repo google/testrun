@@ -71,6 +71,8 @@ import {
 } from '../../../../model/testrun-status';
 import { TestingType } from '../../../../model/device';
 import { DeviceValidators } from '../../../devices/components/device-form/device.validators';
+import { _IdGenerator } from '@angular/cdk/a11y';
+import { FilterCalendarHeaderComponent } from '../filter-calendar-header/filter-calendar-header.component';
 
 class DateErrorStateMatcher implements ErrorStateMatcher {
   isErrorState(
@@ -175,6 +177,15 @@ export class FilterDialogComponent
 
   today = new Date();
 
+  /** Header of the calendar, named by the period it shows (WCAG 2.5.3). */
+  readonly calendarHeader = FilterCalendarHeaderComponent;
+
+  /** ID of the filter form, which "Ok" submits from the dialog actions. */
+  readonly formId = inject(_IdGenerator).getId('app-filter-dialog-form-');
+
+  /** ID of the date range error, which describes both date inputs. */
+  readonly dateErrorId = inject(_IdGenerator).getId('mat-mdc-error-');
+
   @HostListener('window:resize')
   onResize() {
     this.setDialogView();
@@ -183,6 +194,8 @@ export class FilterDialogComponent
   readonly calendar = viewChild(MatCalendar);
   readonly startDate = viewChild<NgModel>('startDate');
   readonly endDate = viewChild<NgModel>('endDate');
+  /** Form of the date inputs, whose submission also shows their errors. */
+  private readonly formDirective = viewChild(FormGroupDirective);
   private readonly title = viewChild(MatDialogTitle, { read: ElementRef });
   private readonly content = viewChild(MatDialogContent, { read: ElementRef });
   private readonly actions = viewChild(MatDialogActions, { read: ElementRef });
@@ -407,6 +420,29 @@ export class FilterDialogComponent
   }
 
   dateMatcher = new DateErrorStateMatcher();
+
+  /**
+   * Whether the input of `date` is in error, as Material computes it with
+   * `dateMatcher` to show the error: it holds text that is not a date in
+   * mm/dd/yyyy format, and the user left it or submitted the form. The input
+   * exposes it as `aria-invalid` (WCAG 3.3.1, 4.1.2).
+   */
+  isDateInvalid(date: NgModel | undefined): boolean {
+    return this.dateMatcher.isErrorState(
+      date?.control ?? null,
+      this.formDirective() ?? null
+    );
+  }
+
+  /**
+   * Whether the date range error is shown, so that it describes the date
+   * inputs, which receive focus, and not only their group, as Material does.
+   */
+  get isDateRangeErrorShown(): boolean {
+    return (
+      this.isDateInvalid(this.startDate()) || this.isDateInvalid(this.endDate())
+    );
+  }
 
   startDateChanged(event: MatDatepickerInputEvent<Date>) {
     const date = event.value;

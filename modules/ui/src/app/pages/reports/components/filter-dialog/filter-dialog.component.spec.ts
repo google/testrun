@@ -536,6 +536,184 @@ describe('FilterDialogComponent', () => {
     fixture.detectChanges();
   }
 
+  describe('"Select dates" filter (WCAG 1.3.1, 2.5.3, 3.3.1, 4.1.2)', () => {
+    const DATE_ERROR =
+      'Please, select the correct date range in mm/dd/yyyy format.';
+
+    /** Queried on demand, so assertions never hold a stale element. */
+    const form = () => compiled.querySelector('form') as HTMLFormElement;
+    const startInput = () =>
+      compiled.querySelector('input[matStartDate]') as HTMLInputElement;
+    const endInput = () =>
+      compiled.querySelector('input[matEndDate]') as HTMLInputElement;
+    const okButton = () =>
+      compiled.querySelector('.confirm-button') as HTMLButtonElement;
+    const periodButton = () =>
+      compiled.querySelector(
+        '.mat-calendar-period-button'
+      ) as HTMLButtonElement;
+
+    beforeEach(async () => {
+      component.data = {
+        trigger: mockClientRest,
+        filter: FilterName.Started,
+        title: FilterTitle.Started,
+      };
+      fixture.detectChanges();
+      // Settles the initial writes of `ngModel`, as in an open dialog, so
+      // they cannot clear a date typed afterwards.
+      await fixture.whenStable();
+    });
+
+    /** Enters a date, then lets Material sync the ARIA of its field. */
+    async function enterDate(
+      input: HTMLInputElement,
+      value: string
+    ): Promise<void> {
+      enterValue(input, value);
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    describe('form', () => {
+      it('should hold the date inputs and the calendar without changing their layout', () => {
+        expect(startInput().form).withContext('start date').toBe(form());
+        expect(endInput().form).withContext('end date').toBe(form());
+        expect(form().contains(compiled.querySelector('mat-calendar')))
+          .withContext('calendar')
+          .toBeTrue();
+
+        const field = (
+          compiled.querySelector('.date-field') as HTMLElement
+        ).getBoundingClientRect();
+        const calendar = (
+          compiled.querySelector('mat-calendar') as HTMLElement
+        ).getBoundingClientRect();
+        expect(field.left - calendar.left)
+          .withContext('field spans the dialog, 12px inside the calendar')
+          .toBe(12);
+        expect(calendar.right - field.right)
+          .withContext('field spans the dialog, 12px inside the calendar')
+          .toBe(12);
+        expect(field.bottom)
+          .withContext('field above the calendar')
+          .toBeLessThanOrEqual(calendar.top);
+      });
+
+      it('should have "Ok" as its default button, which Enter in a date clicks', () => {
+        const submitButtons = Array.from(form().elements).filter(
+          element =>
+            element instanceof HTMLButtonElement && element.type === 'submit'
+        );
+
+        expect(submitButtons).toEqual([okButton()]);
+      });
+
+      it('should apply the entered date range once submitted', () => {
+        const closeSpy = spyOn(component.dialogRef, 'close');
+        enterValue(startInput(), '01/15/2024');
+        enterValue(endInput(), '02/20/2024');
+
+        form().requestSubmit(okButton());
+
+        expect(closeSpy).toHaveBeenCalledOnceWith(
+          jasmine.objectContaining({
+            dateRange: jasmine.objectContaining({
+              start: new Date(2024, 0, 15),
+              end: new Date(2024, 1, 20),
+            }),
+          })
+        );
+      });
+    });
+
+    describe('error identification', () => {
+      for (const { part, input, otherInput } of [
+        { part: 'start', input: startInput, otherInput: endInput },
+        { part: 'end', input: endInput, otherInput: startInput },
+      ]) {
+        it(`should mark an invalid ${part} date and describe both dates by the error`, async () => {
+          await enterDate(input(), '99/99/9999');
+
+          expect(input().getAttribute('aria-invalid')).toBe('true');
+          expect(otherInput().getAttribute('aria-invalid'))
+            .withContext('the other date is valid')
+            .toBe('false');
+          for (const dateInput of [startInput(), endInput()]) {
+            expect(
+              normalizeWhitespace(
+                textOfIdRefs(dateInput.getAttribute('aria-describedby'))
+              )
+            )
+              .withContext(`description of ${dateInput.ariaLabel}`)
+              .toBe(DATE_ERROR);
+          }
+          expect(okButton().disabled).toBeTrue();
+        });
+      }
+
+      it('should not mark a date invalid while it is still typed, as no error is shown', () => {
+        const input = startInput();
+        input.value = '99/99/9999';
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+
+        expect(compiled.querySelector('mat-error')).toBeNull();
+        expect(input.getAttribute('aria-invalid')).toBe('false');
+        expect(input.hasAttribute('aria-describedby')).toBeFalse();
+      });
+
+      it('should clear the error state of both dates once the date is corrected', async () => {
+        await enterDate(startInput(), '99/99/9999');
+        await enterDate(startInput(), '01/15/2024');
+
+        expect(compiled.querySelector('mat-error')).toBeNull();
+        for (const dateInput of [startInput(), endInput()]) {
+          expect(dateInput.getAttribute('aria-invalid'))
+            .withContext(`${dateInput.ariaLabel} invalid`)
+            .toBe('false');
+          expect(dateInput.hasAttribute('aria-describedby'))
+            .withContext(`${dateInput.ariaLabel} described by a removed error`)
+            .toBeFalse();
+        }
+        expect(okButton().disabled).toBeFalse();
+      });
+    });
+
+    describe('calendar', () => {
+      /** Text that sighted users read on the period button, e.g. "NOV 2026". */
+      const shownPeriod = () =>
+        normalizeWhitespace(periodButton().textContent ?? '');
+
+      it('should name the period button by the month it shows, then by its action', () => {
+        expect(shownPeriod())
+          .withContext('visible label')
+          .toMatch(/\d{4}$/);
+        expect(accessibleName(periodButton())).toBe(
+          `${shownPeriod()}, Choose month and year`
+        );
+      });
+
+      it('should name the period button by the years it shows once it switches to them', () => {
+        periodButton().click();
+        fixture.detectChanges();
+
+        expect(shownPeriod())
+          .withContext('visible label')
+          .toMatch(/^\d{4} \u2013 \d{4}$/);
+        expect(accessibleName(periodButton())).toBe(
+          `${shownPeriod()}, Choose date`
+        );
+      });
+
+      it('should not describe the period button by the period it already names', () => {
+        expect(
+          textOfIdRefs(periodButton().getAttribute('aria-describedby'))
+        ).not.toContain(shownPeriod());
+      });
+    });
+  });
+
   describe('date filter', () => {
     beforeEach(() => {
       component.data = {
