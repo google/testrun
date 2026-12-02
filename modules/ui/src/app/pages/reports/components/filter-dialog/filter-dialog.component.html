@@ -18,7 +18,12 @@ limitations under the License.
 <mat-dialog-content
   class="filter-dialog-content"
   [style.max-height.px]="contentMaxHeight()">
-  <form [formGroup]="filterForm" class="filter-form">
+  <!-- "Ok" submits the form, also when Enter is pressed in a field. -->
+  <form
+    [formGroup]="filterForm"
+    [id]="formId"
+    (ngSubmit)="confirm()"
+    class="filter-form">
     @if (data.filter === FilterName.DeviceInfo) {
       <mat-form-field appearance="outline" class="text-field">
         <mat-label>Device</mat-label>
@@ -109,50 +114,59 @@ limitations under the License.
         }
       </div>
     }
+    @if (data.filter === FilterName.Started) {
+      <mat-form-field appearance="outline" class="date-field">
+        <mat-label>Dates</mat-label>
+        <!-- Each input exposes its own error state and the shown error, which
+             MatDateRangeInput exposes on their group only. -->
+        <mat-date-range-input>
+          <input
+            [errorStateMatcher]="dateMatcher"
+            matStartDate
+            aria-label="Start date"
+            placeholder="mm/dd/yyyy"
+            [(ngModel)]="range.start"
+            [ngModelOptions]="{ standalone: true }"
+            #startDate="ngModel"
+            [attr.aria-invalid]="isDateInvalid(startDate)"
+            [attr.aria-describedby]="isDateRangeErrorShown ? dateErrorId : null"
+            (dateChange)="startDateChanged($event)" />
+          <input
+            [errorStateMatcher]="dateMatcher"
+            matEndDate
+            aria-label="End date"
+            placeholder="mm/dd/yyyy"
+            [(ngModel)]="range.end"
+            [ngModelOptions]="{ standalone: true }"
+            #endDate="ngModel"
+            [attr.aria-invalid]="isDateInvalid(endDate)"
+            [attr.aria-describedby]="isDateRangeErrorShown ? dateErrorId : null"
+            (dateChange)="endDateChanged($event)" />
+        </mat-date-range-input>
+        <mat-hint>MM/DD/YYYY – MM/DD/YYYY</mat-hint>
+        @if (startDate.invalid || endDate.invalid) {
+          <mat-error [id]="dateErrorId" role="alert" aria-live="assertive">
+            <span
+              >Please, select the correct date range in mm/dd/yyyy format.</span
+            >
+          </mat-error>
+        }
+      </mat-form-field>
+      <mat-calendar
+        [headerComponent]="calendarHeader"
+        [selected]="selectedRangeValue"
+        (selectedChange)="selectedChange($event)"
+        [maxDate]="today"
+        class="date-calendar">
+      </mat-calendar>
+    }
   </form>
-
-  @if (data.filter === FilterName.Started) {
-    <mat-form-field appearance="outline" class="date-field">
-      <mat-label>Dates</mat-label>
-      <mat-date-range-input>
-        <input
-          [errorStateMatcher]="dateMatcher"
-          matStartDate
-          aria-label="Start date"
-          placeholder="mm/dd/yyyy"
-          [(ngModel)]="range.start"
-          #startDate="ngModel"
-          (dateChange)="startDateChanged($event)" />
-        <input
-          [errorStateMatcher]="dateMatcher"
-          matEndDate
-          aria-label="End date"
-          placeholder="mm/dd/yyyy"
-          [(ngModel)]="range.end"
-          #endDate="ngModel"
-          (dateChange)="endDateChanged($event)" />
-      </mat-date-range-input>
-      <mat-hint>MM/DD/YYYY – MM/DD/YYYY</mat-hint>
-      @if (startDate.invalid || endDate.invalid) {
-        <mat-error role="alert" aria-live="assertive">
-          <span
-            >Please, select the correct date range in mm/dd/yyyy format.</span
-          >
-        </mat-error>
-      }
-    </mat-form-field>
-    <mat-calendar
-      [selected]="selectedRangeValue"
-      (selectedChange)="selectedChange($event)"
-      [maxDate]="today"
-      class="date-calendar">
-    </mat-calendar>
-  }
 </mat-dialog-content>
 <mat-dialog-actions align="end" class="filter-dialog-actions">
   <button (click)="cancel()" class="cancel-button" mat-button>Cancel</button>
   <button
-    (click)="confirm()"
+    type="submit"
+    [attr.form]="formId"
     class="confirm-button"
     mat-button
     [disabled]="isConfirmDisabled">
