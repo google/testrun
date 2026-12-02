@@ -21,7 +21,6 @@ import {
   Output,
   viewChild,
   viewChildren,
-  inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -29,7 +28,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   DateRange,
   FilterName,
@@ -67,13 +65,18 @@ export class SearchComponent {
   @Output() emitOpenFilter = new EventEmitter<OpenFilterEvent>();
   @Output() filterCleared = new EventEmitter<Filters>();
   @Output() searchQueryChanged = new EventEmitter<string>();
+  /**
+   * Emits a status message for each filter change, e.g. "Filter removed:
+   * Kernel: 6.8", once `filterCleared` has emitted the new filters, so that
+   * the parent announces it with the number of reports that match them.
+   */
+  @Output() filterChanged = new EventEmitter<string>();
 
   readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   readonly filterButton = viewChild('filterButton', { read: ElementRef });
   readonly menuTrigger = viewChild.required<MatMenuTrigger>('menuTrigger');
   readonly chipRemoveButtons =
     viewChildren<ElementRef<HTMLButtonElement>>('chipRemoveButton');
-  private readonly liveAnnouncer = inject(LiveAnnouncer, { optional: true });
 
   public readonly FilterName = FilterName;
   public readonly FilterTitle = FilterTitle;
@@ -168,10 +171,7 @@ export class SearchComponent {
       this.filters.quickSearch = currentQueries;
       this.searchQueryChanged.emit(query);
       this.filterCleared.emit(this.filters);
-      this.liveAnnouncer?.announce(
-        `Filter added: search: "${query}"`,
-        'polite'
-      );
+      this.filterChanged.emit(`Filter added: search: "${query}"`);
       this.inputValue = '';
       if (this.searchInput()?.nativeElement) {
         this.searchInput()!.nativeElement.value = '';
@@ -457,7 +457,7 @@ export class SearchComponent {
         break;
     }
     this.filterCleared.emit(this.filters);
-    this.liveAnnouncer?.announce(`Filter removed: ${filterLabel}`, 'polite');
+    this.filterChanged.emit(`Filter removed: ${filterLabel}`);
     nextFocus?.focus();
   }
 
@@ -507,7 +507,7 @@ export class SearchComponent {
     this.filters.kernel = '';
     this.searchQueryChanged.emit('');
     this.filterCleared.emit(this.filters);
-    this.liveAnnouncer?.announce('All filters cleared', 'polite');
+    this.filterChanged.emit('All filters cleared');
     // "Clear all" is removed with the chips; keep focus in the search field
     // instead of dropping it to `<body>` (WCAG 2.4.3).
     this.focusInput();

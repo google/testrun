@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ESCAPE, TAB } from '@angular/cdk/keycodes';
 import { SearchComponent } from './search.component';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
@@ -974,6 +975,71 @@ describe('SearchComponent', () => {
 
       expect(removeButtonOf('Device: Pixel')).toBeNull();
       expect(document.activeElement).toBe(input);
+    });
+  });
+
+  describe('filter change messages (WCAG 4.1.3)', () => {
+    beforeEach(() => {
+      component.filters = { ...new Filters(), kernel: '6.8' };
+      fixture.detectChanges();
+    });
+
+    /** Types `query` into the search input and presses Enter. */
+    function addSearch(query: string): void {
+      const input = compiled.querySelector('.search-input') as HTMLInputElement;
+      input.value = query;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+    }
+
+    /** Records the outputs of a filter change, in the order they emit. */
+    function recordOutputs(): string[] {
+      const outputs: string[] = [];
+      component.filterCleared.subscribe(() => outputs.push('filters'));
+      component.filterChanged.subscribe(message => outputs.push(message));
+      return outputs;
+    }
+
+    it('should report a removed chip once it has emitted the filters without it', () => {
+      const outputs = recordOutputs();
+
+      (
+        compiled.querySelector('.filter-chip-remove') as HTMLButtonElement
+      ).click();
+
+      expect(outputs).toEqual(['filters', 'Filter removed: Kernel: 6.8']);
+    });
+
+    it('should report a search added with Enter once it has emitted the filters with it', () => {
+      const outputs = recordOutputs();
+
+      addSearch('Pixel');
+
+      expect(outputs).toEqual(['filters', 'Filter added: search: "Pixel"']);
+    });
+
+    it('should report "All filters cleared" once it has emitted the empty filters', () => {
+      const outputs = recordOutputs();
+
+      (compiled.querySelector('.clear-button') as HTMLButtonElement).click();
+
+      expect(outputs).toEqual(['filters', 'All filters cleared']);
+    });
+
+    it('should leave announcing filter changes to its parent, which knows how many reports match', () => {
+      // `LiveAnnouncer` drops a message when another follows within 100ms, so
+      // a message of its own would cancel the one of its parent.
+      const announce = spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+
+      (
+        compiled.querySelector('.filter-chip-remove') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+      addSearch('Pixel');
+      (compiled.querySelector('.clear-button') as HTMLButtonElement).click();
+
+      expect(announce).not.toHaveBeenCalled();
     });
   });
 });
