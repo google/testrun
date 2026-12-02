@@ -1055,6 +1055,97 @@ describe('ReportsComponent', () => {
         expect(detailRow?.classList).toContain('expanded-row');
       });
 
+      describe('metadata detail rows in the accessibility tree (WCAG 1.3.1, 4.1.2)', () => {
+        const reportCount = FORMATTED_HISTORY.length;
+
+        /**
+         * Whether assistive technology perceives the element. Browsers leave
+         * out elements that are not rendered (`hidden`, `display: none`) or
+         * are inside `aria-hidden="true"`, but keep a rendered row of zero
+         * height, which screen readers count as a blank row.
+         */
+        function isExposed(element: Element): boolean {
+          return (
+            element.checkVisibility({ visibilityProperty: true }) &&
+            !element.closest('[aria-hidden="true"]')
+          );
+        }
+
+        /** Table rows, header row included, that screen readers count. */
+        function exposedRows(): HTMLTableRowElement[] {
+          return Array.from(
+            compiled.querySelectorAll<HTMLTableRowElement>('table tr')
+          ).filter(isExposed);
+        }
+
+        /** The metadata row that a report's expand button controls. */
+        function detailRowOf(expandButton: HTMLElement): HTMLTableRowElement {
+          const regionId = expandButton.getAttribute('aria-controls');
+          return compiled
+            .querySelector(`[id="${regionId}"]`)
+            ?.closest('tr') as HTMLTableRowElement;
+        }
+
+        it('should count one row per report, plus the header row, while metadata is collapsed', () => {
+          // Each report still renders its metadata row, ready to expand.
+          expect(compiled.querySelectorAll('tr.detail-row').length).toBe(
+            reportCount
+          );
+
+          expect(exposedRows().length)
+            .withContext('header row + one row per report, not 2N + 1 rows')
+            .toBe(reportCount + 1);
+        });
+
+        it('should not expose blank rows or empty metadata cells while metadata is collapsed', () => {
+          const blankRows = exposedRows().filter(row => !row.innerText.trim());
+          const detailCells = Array.from(
+            compiled.querySelectorAll<HTMLElement>('tr.detail-row td')
+          );
+
+          expect(blankRows.length).withContext('blank rows').toBe(0);
+          expect(detailCells.length).toBe(2 * reportCount);
+          expect(detailCells.filter(isExposed).length)
+            .withContext('cells of collapsed metadata rows')
+            .toBe(0);
+        });
+
+        it('should expose the metadata row of a report only while it is expanded', () => {
+          const expandButton = compiled.querySelector(
+            '.expand-row-button'
+          ) as HTMLButtonElement;
+          const detailRow = detailRowOf(expandButton);
+          const region = detailRow.querySelector(
+            '[role="region"]'
+          ) as HTMLElement;
+
+          expandButton.click();
+          fixture.detectChanges();
+
+          expect(expandButton.getAttribute('aria-expanded')).toBe('true');
+          expect(isExposed(detailRow)).withContext('expanded row').toBeTrue();
+          expect(isExposed(region)).withContext('expanded region').toBeTrue();
+          expect(region.getAttribute('aria-label')).toBe(
+            'Metadata details for Delta 03-DIN-SRC'
+          );
+          expect(detailRow.innerText).toContain(
+            'Data Center Alpha - Rack 12, Bay B'
+          );
+          expect(exposedRows().length)
+            .withContext('header row + reports + the expanded metadata row')
+            .toBe(reportCount + 2);
+
+          expandButton.click();
+          fixture.detectChanges();
+
+          expect(expandButton.getAttribute('aria-expanded')).toBe('false');
+          expect(isExposed(detailRow)).withContext('collapsed row').toBeFalse();
+          expect(exposedRows().length)
+            .withContext('header row + one row per report')
+            .toBe(reportCount + 1);
+        });
+      });
+
       it('should render metadata values when present', () => {
         const detailRow = compiled.querySelector('tr.detail-row');
         const metaValues = detailRow?.querySelectorAll('.meta-value');

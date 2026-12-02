@@ -331,6 +331,7 @@ limitations under the License.
           (click)="selectRow(rowElement)"
           (keydown.enter)="selectRow(rowElement)"
           (keydown.space)="selectRow(rowElement)"></tr>
+        <!-- Hidden while collapsed: screen readers count one row per report -->
         <tr
           mat-row
           *matRowDef="
@@ -338,7 +339,8 @@ limitations under the License.
             columns: ['expandedDetailSpacer', 'expandedDetail']
           "
           class="detail-row"
-          [class.expanded-row]="isExpanded(row)"></tr>
+          [class.expanded-row]="isExpanded(row)"
+          [hidden]="!isExpanded(row)"></tr>
       </table>
       <mat-paginator
         #paginator
