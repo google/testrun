@@ -407,6 +407,16 @@ describe('DownloadZipModalComponent', () => {
       );
     }
 
+    /** Visible text of each paragraph that explains the Risk Profile. */
+    function getProfileInstructions(): string[] {
+      return Array.from(
+        compiled.querySelectorAll<HTMLElement>(
+          '.risk-profile-select-form-content'
+        ),
+        paragraph => visibleLabel(paragraph)
+      );
+    }
+
     describe('with profiles', () => {
       beforeEach(() => createComponent([PROFILE_MOCK_2, HIGH_RISK_PROFILE]));
 
@@ -479,6 +489,22 @@ describe('DownloadZipModalComponent', () => {
           .withContext('the instructions must not be announced twice')
           .not.toContain('Please choose a Risk Profile from the list');
       });
+
+      it('should call the profile optional for the ZIP file, matching its aria-required state', () => {
+        // "No Risk Profile selected" downloads the ZIP file without a profile.
+        expect(select.getAttribute('aria-required')).toBe('false');
+        expect(compiled.querySelector('.mat-mdc-form-field-required-marker'))
+          .withContext('required asterisk on the label')
+          .toBeNull();
+        expect(getProfileInstructions())
+          .withContext('the instructions must match aria-required="false"')
+          .toEqual([
+            'A Risk Profile is optional for this ZIP file, but required for ' +
+              'device verification. Please select a profile from the list, ' +
+              'or go to Risk Assessment and create a new one to attach to ' +
+              'your report.',
+          ]);
+      });
     });
 
     describe('without profiles', () => {
@@ -489,6 +515,20 @@ describe('DownloadZipModalComponent', () => {
         expect(accessibleName(select)).toBe(
           'Risk Profile No Risk Profile selected'
         );
+      });
+
+      it('should call the profile optional for the ZIP file, matching its aria-required state', () => {
+        expect(select.getAttribute('aria-required')).toBe('false');
+        expect(compiled.querySelector('.mat-mdc-form-field-required-marker'))
+          .withContext('required asterisk on the label')
+          .toBeNull();
+        expect(getProfileInstructions())
+          .withContext('the instructions must match aria-required="false"')
+          .toEqual([
+            'A Risk Profile is optional for this ZIP file, but required for ' +
+              'device verification. Please consider going to Risk Assessment ' +
+              'and creating a profile to attach to your report.',
+          ]);
       });
     });
   });
