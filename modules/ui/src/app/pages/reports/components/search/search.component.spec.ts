@@ -871,4 +871,109 @@ describe('SearchComponent', () => {
       expect(component.removeFilter).toHaveBeenCalled();
     });
   });
+
+  describe('focus after removing filters (WCAG 2.4.3)', () => {
+    beforeEach(() => {
+      component.filters = {
+        ...new Filters(),
+        quickSearch: ['test'],
+        deviceInfo: 'Pixel',
+        kernel: '6.8',
+      };
+      fixture.detectChanges();
+    });
+
+    /** The remove button of the chip with the given visible label. */
+    function removeButtonOf(label: string): HTMLButtonElement {
+      return compiled.querySelector(
+        `.filter-chip-remove[aria-label='Clear filter: ${label}']`
+      ) as HTMLButtonElement;
+    }
+
+    /** Accessible name of the focused element, else its tag name, e.g. "BODY". */
+    function focusedName(): string | undefined {
+      const focused = document.activeElement;
+      return focused?.getAttribute('aria-label') ?? focused?.tagName;
+    }
+
+    it('should move focus to the next chip when a chip is removed', () => {
+      removeButtonOf('Device: Pixel').focus();
+
+      removeButtonOf('Device: Pixel').click();
+      fixture.detectChanges();
+
+      expect(removeButtonOf('Device: Pixel')).toBeNull();
+      expect(focusedName()).toBe('Clear filter: Kernel: 6.8');
+    });
+
+    it('should move focus to the previous chip when the last chip is removed with Enter', () => {
+      const button = removeButtonOf('Kernel: 6.8');
+      button.focus();
+
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+
+      expect(removeButtonOf('Kernel: 6.8')).toBeNull();
+      expect(focusedName()).toBe('Clear filter: Device: Pixel');
+    });
+
+    it('should move focus to the next chip when a search chip is removed with Space', () => {
+      const button = removeButtonOf('search: "test"');
+      button.focus();
+
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+      fixture.detectChanges();
+
+      expect(removeButtonOf('search: "test"')).toBeNull();
+      expect(focusedName()).toBe('Clear filter: Device: Pixel');
+    });
+
+    it('should move focus to the search input when the only chip is removed', () => {
+      component.filters = { ...new Filters(), kernel: '6.8' };
+      fixture.detectChanges();
+      removeButtonOf('Kernel: 6.8').focus();
+
+      removeButtonOf('Kernel: 6.8').click();
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.filter-chip')).toBeNull();
+      expect(focusedName()).toBe('Search reports');
+    });
+
+    it('should move focus to the search input when all filters are cleared', () => {
+      const clearButton = compiled.querySelector(
+        '.clear-button'
+      ) as HTMLButtonElement;
+      clearButton.focus();
+
+      clearButton.click();
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.clear-button')).toBeNull();
+      expect(focusedName()).toBe('Search reports');
+    });
+
+    it('should keep focus in the search input when Backspace removes the last chip', () => {
+      const input = compiled.querySelector('.search-input') as HTMLInputElement;
+      input.focus();
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' }));
+      fixture.detectChanges();
+
+      expect(removeButtonOf('Kernel: 6.8')).toBeNull();
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('should not move focus when the removed chip does not have it', () => {
+      const input = compiled.querySelector('.search-input') as HTMLInputElement;
+      input.focus();
+
+      // A click that does not focus the button, as in Safari.
+      removeButtonOf('Device: Pixel').click();
+      fixture.detectChanges();
+
+      expect(removeButtonOf('Device: Pixel')).toBeNull();
+      expect(document.activeElement).toBe(input);
+    });
+  });
 });
