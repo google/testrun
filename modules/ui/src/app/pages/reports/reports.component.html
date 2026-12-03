@@ -29,7 +29,8 @@ limitations under the License.
       [filterOpened]="vm.filterOpened"
       [activeFilter]="vm.activeFilter"
       (emitOpenFilter)="openFilter($event)"
-      (filterCleared)="filterCleared($event)">
+      (filterCleared)="filterCleared($event)"
+      (filterChanged)="announceFilterChange($event)">
     </app-search>
     <div
       #historyContent
