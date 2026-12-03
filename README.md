@@ -42,8 +42,8 @@ Testrun provides the network and assistive tools for engineers when manual testi
 
 Testrun requires:
 
-- **Python 3.12 or later** (default 'python3' on Ubuntu 24.04 LTS and 26.04 LTS; installed automatically with system dependancies)
-- **Docker** - refer to the [installation guide](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository) for more information.
+-  **Python 3.12 or later** (default `python3` on Ubuntu 24.04 LTS and 26.04 LTS; installed automatically with system dependencies)
+-  **Docker** - refer to the [installation guide](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository) for more information.
 
 ## Device under test (DUT)
 
