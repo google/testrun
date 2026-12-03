@@ -34,17 +34,19 @@ limitations under the License.
             @if (data.tags?.length) {
               <span class="toolbar-tag-container">
                 @for (tag of data.tags; track tag) {
-                  <span
-                    tabindex="0"
-                    class="toolbar-tag"
-                    [attr.aria-label]="tag"
-                    [matTooltip]="
-                      tag === 'VSA'
-                        ? 'Device qualification requires Vendor Security Assessment'
-                        : tag
-                    "
-                    >{{ tag }}</span
-                  >
+                  @if (tag === 'VSA') {
+                    <!-- In the Tab order to show its tooltip, so it needs a role. -->
+                    <span
+                      tabindex="0"
+                      role="note"
+                      class="toolbar-tag"
+                      matTooltip="Device qualification requires Vendor Security Assessment"
+                      >{{ tag }}</span
+                    >
+                  } @else {
+                    <!-- No tooltip or tab stop: a tooltip would repeat the tag. -->
+                    <span class="toolbar-tag">{{ tag }}</span>
+                  }
                 }
               </span>
             }
