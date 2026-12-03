@@ -26,7 +26,7 @@ We recommend that you run Testrun on a stand-alone machine that has a fresh inst
 
 Before you start, ensure you have the following hardware:
 
--  PC running Ubuntu 24.04 or 26.04 LTS (laptop or desktop)/
+-  PC running Ubuntu 24.04 or 26.04 LTS (laptop or desktop)
 -  2x ethernet ports (USB ethernet adapters work too)
 -  Internet connection
 
@@ -39,7 +39,7 @@ Note: If you're using Testrun in a virtual machine, follow the steps on the [Vir
 Install Docker on your Ubuntu LTS PC using [the installation guide](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository). The following system dependencies install automatically when you install Testrun:
 
 -  Python3 (>= 3.12)
--  Python3-dev 
+-  Python3-dev
 -  Python3-venv
 -  Openvswitch Common
 -  Openvswitch Switch
