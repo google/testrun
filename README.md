@@ -34,13 +34,16 @@ Testrun provides the network and assistive tools for engineers when manual testi
 
 ## Hardware
 
--  PC running Ubuntu LTS 22.04 or 24.04 (laptop or desktop)
+-  PC running Ubuntu LTS 24.04 or 24.04 (laptop or desktop; Ubuntu 22.04 is no longer supported)
 -  2x ethernet ports (USB ethernet adapters work too)
 -  Internet connection
 
 ## Software
 
-Testrun requires Docker. Refer to the [installation guide](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository) for more information.
+Testrun requires:
+
+- **Python 3.12 or later** (default 'python3' on Ubuntu 24.04 LTS and 26.04 LTS; installed automatically with system dependancies)
+- **Docker** - refer to the [installation guide](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository) for more information.
 
 ## Device under test (DUT)
 
