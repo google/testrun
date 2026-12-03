@@ -34,7 +34,7 @@ Testrun provides the network and assistive tools for engineers when manual testi
 
 ## Hardware
 
--  PC running Ubuntu LTS 24.04 or 24.04 (laptop or desktop; Ubuntu 22.04 is no longer supported)
+-  PC running Ubuntu LTS 24.04 or 26.04 (laptop or desktop; Ubuntu 22.04 is no longer supported)
 -  2x ethernet ports (USB ethernet adapters work too)
 -  Internet connection
 
