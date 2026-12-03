@@ -47,9 +47,12 @@ limitations under the License.
     Download ZIP file
   </h2>
 }
+<!-- The ZIP file downloads without a profile, so the instructions must not call
+     the select required: it reports aria-required="false" (WCAG 3.3.2). -->
 @if (profiles.length === 1) {
   <p class="risk-profile-select-form-content">
-    Risk Profile is required for device verification. Please consider going to
+    A Risk Profile is optional for this ZIP file, but required for device
+    verification. Please consider going to
     <a
       class="redirect-link"
       [href]="riskAssessmentHref"
@@ -62,8 +65,8 @@ limitations under the License.
 
 @if (profiles.length > 1) {
   <p class="risk-profile-select-form-content">
-    Risk Profile is required for device verification. Please select a profile
-    from the list, or go to
+    A Risk Profile is optional for this ZIP file, but required for device
+    verification. Please select a profile from the list, or go to
     <a
       class="redirect-link"
       [href]="riskAssessmentHref"
