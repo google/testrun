@@ -13,7 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import {
+  discardPeriodicTasks,
+  fakeAsync,
+  TestBed,
+  tick,
+} from '@angular/core/testing';
 
 import { NotificationService } from './notification.service';
 import {
@@ -131,12 +136,51 @@ describe('NotificationService', () => {
         afterOpened: () => of(void 0),
         afterDismissed: () => of({ dismissedByAction: true }),
       } as MatSnackBarRef<SnackBarComponent>);
+      focusServiceMock.focusFirstElementInContainer.calls.reset();
+      // Focus falls back to <body> when the snack bar goes with its focused
+      // button.
+      (document.activeElement as HTMLElement | null)?.blur();
 
       service.openSnackBar();
       tick(8000);
 
       expect(focusServiceMock.focusFirstElementInContainer).toHaveBeenCalled();
     }));
+
+    describe('after the snack bar is dismissed with focus outside it (WCAG 2.4.3, 3.2.2)', () => {
+      let heading: HTMLElement;
+
+      beforeEach(() => {
+        spyOn(service.snackBar, 'openFromComponent').and.returnValues({
+          afterOpened: () => of(void 0),
+          afterDismissed: () => of({ dismissedByAction: false }),
+        } as MatSnackBarRef<SnackBarComponent>);
+        focusServiceMock.focusFirstElementInContainer.calls.reset();
+        // E.g. the Testing page heading, which gets focus when Testrun is
+        // stopped and the snack bar is dismissed.
+        heading = document.createElement('h2');
+        heading.tabIndex = -1;
+        heading.textContent = 'Delta 03-DIN-CPU 1.2.2';
+        document.body.appendChild(heading);
+      });
+
+      afterEach(() => {
+        heading.remove();
+      });
+
+      it('should keep focus where the page has moved it, not move it 1 second later', fakeAsync(() => {
+        service.openSnackBar();
+        heading.focus();
+        tick(1000);
+
+        expect(
+          focusServiceMock.focusFirstElementInContainer
+        ).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(heading);
+        // The separate 8-second move to the snack bar's action button.
+        discardPeriodicTasks();
+      }));
+    });
   });
 
   describe('dismiss', () => {

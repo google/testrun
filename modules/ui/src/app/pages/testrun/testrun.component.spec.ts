@@ -59,7 +59,7 @@ import {
   selectTestModules,
 } from '../../store/selectors';
 import { TestrunStore } from './testrun.store';
-import { setTestrunStatus } from '../../store/actions';
+import { setIsStopTestrun, setTestrunStatus } from '../../store/actions';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { NotificationService } from '../../services/notification.service';
 import { Profile } from '../../model/profile';
@@ -922,6 +922,142 @@ describe('TestrunComponent', () => {
         ) as HTMLButtonElement;
 
         expect(startBtn).toBeNull();
+      });
+    });
+
+    describe('stopping Testrun from the "Stop Testrun?" dialog (WCAG 2.4.3, 3.2.2)', () => {
+      const focusManager = new FocusManagerService();
+      let sidebarActionsButton: HTMLButtonElement;
+
+      beforeEach(() => {
+        // The sidebar "+" Actions button, where focus used to jump 2 seconds
+        // after Testrun was stopped.
+        const sidebarMenu = document.createElement('app-side-button-menu');
+        sidebarActionsButton = document.createElement('button');
+        sidebarActionsButton.className = 'side-add-button';
+        sidebarActionsButton.setAttribute(
+          'aria-label',
+          'Start testing or create a device or risk profile'
+        );
+        sidebarMenu.appendChild(sidebarActionsButton);
+        document.body.appendChild(sidebarMenu);
+        // Moves focus for real, as the app does.
+        stateServiceMock.focusFirstElementInContainer.and.callFake(container =>
+          focusManager.focusFirstElementInContainer(container)
+        );
+        notificationServiceMock.dismissSnackBar.calls.reset();
+      });
+
+      afterEach(() => {
+        component.dialog.closeAll();
+        sidebarActionsButton.parentElement?.remove();
+        stateServiceMock.focusFirstElementInContainer.and.stub();
+      });
+
+      /** The page heading, which names the device under test. */
+      const heading = () =>
+        compiled.querySelector('h2.progress-title') as HTMLElement;
+      const stopButton = () =>
+        compiled.querySelector<HTMLButtonElement>('.stop-button');
+
+      /**
+       * Opens "Stop Testrun?" with the "Stop" button and closes it with its
+       * "Stop" or "Cancel" button or with Escape. On close, the dialog returns
+       * focus to the "Stop" button.
+       */
+      function closeStopTestrunDialogWith(
+        action: 'Stop' | 'Cancel' | 'Escape'
+      ): void {
+        stopButton()?.focus();
+        stopButton()?.click();
+        tick(500); // The opening animation, then the title announcement.
+        const dialog = document.querySelector(
+          '.stop-testrun mat-dialog-container'
+        ) as HTMLElement;
+        if (action === 'Escape') {
+          dialog.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'Escape',
+              code: 'Escape',
+              bubbles: true,
+            })
+          );
+        } else {
+          (
+            dialog.querySelector(
+              action === 'Stop' ? '.confirm-button' : '.cancel-button'
+            ) as HTMLButtonElement
+          ).click();
+        }
+        tick(500); // The closing animation.
+      }
+
+      /** Renders the status that stopping Testrun sets in the store. */
+      function renderCancellingStatus(): void {
+        testRunServiceMock.testrunInProgress.and.returnValue(false);
+        store.overrideSelector(
+          selectSystemStatus,
+          MOCK_PROGRESS_DATA_CANCELLING
+        );
+        store.refreshState();
+        fixture.detectChanges();
+      }
+
+      [
+        MOCK_PROGRESS_DATA_WAITING_FOR_DEVICE,
+        MOCK_PROGRESS_DATA_IN_PROGRESS,
+      ].forEach(systemStatus => {
+        describe(`while "${systemStatus.status}"`, () => {
+          beforeEach(() => {
+            testRunServiceMock.testrunInProgress.and.returnValue(true);
+            store.overrideSelector(selectSystemStatus, systemStatus);
+            store.overrideSelector(selectHasDevices, true);
+            fixture.detectChanges();
+          });
+
+          it('should move focus at once to the page heading, not 2 seconds later to the sidebar, when "Stop" is confirmed', fakeAsync(() => {
+            closeStopTestrunDialogWith('Stop');
+            renderCancellingStatus();
+
+            expect(stopButton())
+              .withContext('"Stop" is removed while cancelling')
+              .toBeNull();
+            expect(heading().textContent?.trim()).toBe(
+              'Delta 03-DIN-CPU 1.2.2'
+            );
+            expect(document.activeElement)
+              .withContext('at once')
+              .toBe(heading());
+            tick(2000);
+            expect(document.activeElement)
+              .withContext('2 seconds later')
+              .toBe(heading());
+            expect(document.activeElement).not.toBe(sidebarActionsButton);
+          }));
+
+          it('should dismiss the "taking longer than expected" snack bar when "Stop" is confirmed', fakeAsync(() => {
+            closeStopTestrunDialogWith('Stop');
+
+            expect(
+              notificationServiceMock.dismissSnackBar
+            ).toHaveBeenCalledOnceWith();
+          }));
+
+          (['Cancel', 'Escape'] as const).forEach(action => {
+            it(`should return focus to "Stop" and keep Testrun running when closed with ${action}`, fakeAsync(() => {
+              closeStopTestrunDialogWith(action);
+              tick(2000);
+
+              expect(document.activeElement).toBe(stopButton());
+              expect(store.dispatch).not.toHaveBeenCalledWith(
+                setIsStopTestrun()
+              );
+              expect(
+                notificationServiceMock.dismissSnackBar
+              ).not.toHaveBeenCalled();
+            }));
+          });
+        });
       });
     });
 
