@@ -68,6 +68,9 @@ import { DownloadOptionsComponent } from './components/download-options/download
 import { TestrunTableComponent } from './components/testrun-table/testrun-table.component';
 import { TestrunStatusCardComponent } from './components/testrun-status-card/testrun-status-card.component';
 import { TestrunDialogService } from '../../services/testrun-dialog.service';
+import { HarnessLoader } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 
 /** Collapses whitespace the way the accessible name computation does. */
 function normalizeWhitespace(text: string): string {
@@ -135,6 +138,18 @@ function boxSides(
   return ['top', 'right', 'bottom', 'left'].map(side =>
     style.getPropertyValue(`${property}-${side}`)
   );
+}
+
+/**
+ * Focuses `element` as the Tab key does: the CDK `FocusMonitor` reports focus
+ * right after a key press as keyboard focus, which shows a `matTooltip`. It
+ * does not scroll the window, which other specs read.
+ */
+function focusWithKeyboard(element: HTMLElement): void {
+  document.body.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })
+  );
+  element.focus({ preventScroll: true });
 }
 
 describe('TestrunComponent', () => {
@@ -601,6 +616,86 @@ describe('TestrunComponent', () => {
 
         expect(tags).toBeTruthy();
         expect(window.getComputedStyle(tags).position).not.toBe('absolute');
+      });
+
+      describe('tags (WCAG 2.4.3, 4.1.2)', () => {
+        const VSA_EXPLANATION =
+          'Device qualification requires Vendor Security Assessment';
+        let loader: HarnessLoader;
+
+        /** The tag that reads `text`. */
+        const getTag = (text: string): HTMLElement =>
+          Array.from(
+            compiled.querySelectorAll<HTMLElement>('.toolbar-tag')
+          ).find(tag => tag.textContent?.trim() === text) as HTMLElement;
+
+        beforeEach(async () => {
+          loader = TestbedHarnessEnvironment.loader(fixture);
+          // `MatTooltip` sets `aria-describedby` after the next render.
+          await fixture.whenStable();
+        });
+
+        it('should expose the VSA tag as a note, not as a generic element with a prohibited aria-label', () => {
+          const tag = getTag('VSA');
+
+          expect(tag.getAttribute('role')).toBe('note');
+          expect(tag.hasAttribute('aria-label'))
+            .withContext(
+              'aria-label is prohibited on generic elements and repeats "VSA"'
+            )
+            .toBeFalse();
+          // Screen readers read the tag once, from its visible text.
+          expect(visibleLabel(tag)).toBe('VSA');
+        });
+
+        it('should keep the VSA tag in the Tab order to show its explanation on keyboard focus', async () => {
+          const tag = getTag('VSA');
+          const tooltip = await loader.getHarness(
+            MatTooltipHarness.with({ selector: '.toolbar-tag' })
+          );
+
+          focusWithKeyboard(tag);
+
+          expect(tag.tabIndex).toBe(0);
+          expect(tag.getAttribute('role'))
+            .withContext('an element in the Tab order needs a valid role')
+            .toBe('note');
+          expect(await tooltip.isOpen())
+            .withContext(
+              JSON.stringify({
+                hasFocus: document.hasFocus(),
+                activeText: document.activeElement?.textContent?.trim(),
+              })
+            )
+            .toBeTrue();
+          expect(await tooltip.getTooltipText()).toBe(VSA_EXPLANATION);
+          expect(textOfIdRefs(tag.getAttribute('aria-describedby'))).toBe(
+            VSA_EXPLANATION
+          );
+        });
+
+        it('should show the other tags as plain text, out of the Tab order and without a tooltip that repeats them', async () => {
+          const tooltips = await loader.getAllHarnesses(
+            MatTooltipHarness.with({ selector: '.toolbar-tag' })
+          );
+
+          expect(tooltips.length)
+            .withContext('only the VSA tag has a tooltip')
+            .toBe(1);
+          ['Other tag', 'And one more'].forEach(text => {
+            const tag = getTag(text);
+
+            expect(tag.tabIndex).withContext(text).toBe(-1);
+            expect(tag.hasAttribute('role')).withContext(text).toBeFalse();
+            expect(tag.hasAttribute('aria-label'))
+              .withContext(text)
+              .toBeFalse();
+            // A description would repeat the tag text.
+            expect(tag.hasAttribute('aria-describedby'))
+              .withContext(text)
+              .toBeFalse();
+          });
+        });
       });
 
       it('should enable horizontal scrolling on progress-table at narrow viewports', () => {

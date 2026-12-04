@@ -25,6 +25,11 @@ import { DeviceItemComponent } from './device-item.component';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 
+/** Collapses whitespace the way the accessible name computation does. */
+function normalizeWhitespace(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 describe('DeviceItemComponent', () => {
   let component: DeviceItemComponent;
   let fixture: ComponentFixture<DeviceItemComponent>;
@@ -97,6 +102,34 @@ describe('DeviceItemComponent', () => {
       item.click();
 
       expect(clickSpy).toHaveBeenCalledWith(component.device);
+    });
+
+    describe('as a static summary, like the selected device in Start new Testrun (WCAG 4.1.2)', () => {
+      beforeEach(() => {
+        fixture.componentRef.setInput('device', {
+          ...component.device,
+          test_pack: TestingType.Qualification,
+        });
+        fixture.componentRef.setInput('tabIndex', -1);
+        fixture.detectChanges();
+      });
+
+      it('should be read from its content, without an aria-label, which is prohibited on its generic element', () => {
+        const summary = compiled.querySelector('.device-item') as HTMLElement;
+
+        expect(summary.tagName).toBe('DIV');
+        expect(summary.hasAttribute('role'))
+          .withContext('a generic element')
+          .toBeFalse();
+        expect(summary.hasAttribute('aria-label')).toBeFalse();
+        expect(summary.tabIndex)
+          .withContext('nothing to operate, so not in the Tab order')
+          .toBe(-1);
+        // The content already holds the test pack, manufacturer, and model.
+        expect(normalizeWhitespace(summary.innerText)).toBe(
+          'Device Qualification Delta O3-DIN-CPU'
+        );
+      });
     });
   });
 
