@@ -29,9 +29,8 @@ limitations under the License.
 }
 
 @if (deviceView === DeviceView.Basic && tabIndex !== 0) {
-  <div
-    [attr.aria-label]="label"
-    class="device-item device-item-basic non-interactive">
+  <!-- Read from its content: aria-label is prohibited on this generic div. -->
+  <div class="device-item device-item-basic non-interactive">
     <ng-container
       *ngTemplateOutlet="
         basicView;

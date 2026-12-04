@@ -30,7 +30,7 @@ import { TestRunService } from '../../../../services/test-run.service';
 import { TestRunMqttService } from '../../../../services/test-run-mqtt.service';
 import { MqttErrorDialogService } from '../../../../services/mqtt-error-dialog.service';
 import { BehaviorSubject } from 'rxjs/internal/BehaviorSubject';
-import { Device, DeviceStatus } from '../../../../model/device';
+import { Device, DeviceStatus, TestingType } from '../../../../model/device';
 import { DeviceItemComponent } from '../../../../components/device-item/device-item.component';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatInputModule } from '@angular/material/input';
@@ -43,6 +43,7 @@ import { MOCK_PROGRESS_DATA_WAITING_FOR_DEVICE } from '../../../../mocks/testrun
 import { SpinnerComponent } from '../../../../components/spinner/spinner.component';
 import { provideMockStore } from '@ngrx/store/testing';
 import { selectDevices } from '../../../../store/selectors';
+import { MatIconTestingModule } from '@angular/material/icon/testing';
 
 /** Markup of descendants rendered with a different font weight than `element`, e.g. bold emphasis. */
 function descendantsWithDifferentFontWeight(element: Element): string[] {
@@ -116,6 +117,7 @@ describe('ProgressInitiateFormComponent', () => {
         BrowserAnimationsModule,
         DeviceTestsComponent,
         SpinnerComponent,
+        MatIconTestingModule,
       ],
     });
     fixture = TestBed.createComponent(TestrunInitiateFormComponent);
@@ -433,6 +435,30 @@ describe('ProgressInitiateFormComponent', () => {
         const deviceItem = compiled.querySelector('app-device-item');
 
         expect(deviceItem).toBeTruthy();
+      });
+
+      it('should show the selected device as static content, without a prohibited aria-label (WCAG 4.1.2)', () => {
+        component.selectedDevice = {
+          ...device,
+          test_pack: TestingType.Qualification,
+        };
+        fixture.detectChanges();
+
+        const summary = compiled.querySelector(
+          'app-device-item.selected-device .device-item'
+        ) as HTMLElement;
+
+        expect(summary.tagName).toBe('DIV');
+        expect(summary.hasAttribute('role'))
+          .withContext('a generic element')
+          .toBeFalse();
+        expect(summary.hasAttribute('aria-label'))
+          .withContext('aria-label is prohibited on generic elements')
+          .toBeFalse();
+        expect(summary.tabIndex).toBe(-1);
+        expect(summary.innerText.replace(/\s+/g, ' ').trim()).toBe(
+          'Device Qualification Delta O3-DIN-CPU'
+        );
       });
 
       it('should display firmware if device selected', () => {
