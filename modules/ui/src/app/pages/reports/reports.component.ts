@@ -45,7 +45,12 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatSort, MatSortModule, Sort } from '@angular/material/sort';
 import { Subject, takeUntil } from 'rxjs';
-import { MatRow, MatTableModule } from '@angular/material/table';
+import {
+  MatRow,
+  MatTable,
+  MatTableDataSource,
+  MatTableModule,
+} from '@angular/material/table';
 import { MatDialog } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
@@ -168,6 +173,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private destroy$: Subject<boolean> = new Subject<boolean>();
   sort = viewChild(MatSort);
   paginator = viewChild(MatPaginator);
+  table = viewChild(MatTable);
   historyContent = viewChild<ElementRef<HTMLElement>>('historyContent');
   reportsHeading = viewChild<ElementRef<HTMLElement>>('reportsHeading');
   search = viewChild(SearchComponent);
@@ -534,10 +540,29 @@ export class ReportsComponent implements OnInit, OnDestroy {
     if (!search || search.isValueEmpty(value)) {
       return;
     }
-    this.liveAnnouncer.announce(
-      `Filter applied: ${search.getFilterChipLabel(filter, value)}`,
-      'polite'
+    this.announceFilterChange(
+      `Filter applied: ${search.getFilterChipLabel(filter, value)}`
     );
+  }
+
+  /**
+   * Announces a filter change with the number of reports that match now, as
+   * the table shows them, e.g. "Filter removed: Kernel: 6.8. Showing 3
+   * reports" (WCAG 4.1.3). One message, since `LiveAnnouncer` drops a message
+   * when another follows within 100ms.
+   */
+  announceFilterChange(change: string): void {
+    // The store filters the reports at once, before the table renders them.
+    const dataSource = this.table()?.dataSource;
+    const count =
+      dataSource instanceof MatTableDataSource
+        ? dataSource.filteredData.length
+        : 0;
+    const result =
+      count === 0
+        ? 'No reports match the search criteria'
+        : `Showing ${count} ${count === 1 ? 'report' : 'reports'}`;
+    this.liveAnnouncer.announce(`${change}. ${result}`, 'polite');
   }
 
   filterCleared(filters: Filters) {

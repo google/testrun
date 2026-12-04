@@ -504,13 +504,40 @@ describe('ReportsComponent', () => {
     });
 
     describe('filter announcements (WCAG 4.1.3)', () => {
+      let dataSource: MatTableDataSource<HistoryTestrun>;
+
       beforeEach(() => {
-        component.viewModel$ = getViewModel(
-          DATA_SOURCE_INITIAL_VALUE_NOT_EMPTY,
-          true
-        );
+        // Three reports of its own, so that filtering them does not leak.
+        dataSource = new MatTableDataSource<HistoryTestrun>([
+          ...FORMATTED_HISTORY,
+        ]);
+        component.viewModel$ = getViewModel(dataSource, true);
         fixture.detectChanges();
       });
+
+      /** Shows only the reports with `firmware`, or all of them with `null`. */
+      function showReportsWithFirmware(firmware: string | null): void {
+        dataSource.filterPredicate = (report, filter) =>
+          report.deviceFirmware === filter;
+        dataSource.filter = firmware ?? '';
+      }
+
+      /**
+       * Makes a filter `effect` of the store show only the reports with
+       * `firmware`, or all of them with `null`, at once, as the store does.
+       */
+      function filterOn(effect: unknown, firmware: string | null): void {
+        (effect as jasmine.Spy).and.callFake(() =>
+          showReportsWithFirmware(firmware)
+        );
+      }
+
+      /** The remove button of the filter chip with the given visible label. */
+      function removeButtonOf(label: string): HTMLButtonElement {
+        return compiled.querySelector(
+          `app-search .filter-chip-remove[aria-label='Clear filter: ${label}']`
+        ) as HTMLButtonElement;
+      }
 
       /** Opens a filter dialog that closes with `result`, as "Ok" or "Cancel" do. */
       function closeFilterDialogWith(
@@ -532,14 +559,14 @@ describe('ReportsComponent', () => {
         });
       }
 
-      it('should politely announce a filter applied with "Ok" by its chip label', () => {
+      it('should politely announce a filter applied with "Ok" by its chip label and the number of reports', () => {
         closeFilterDialogWith(FilterName.Kernel, {
           ...new Filters(),
           kernel: '6.8',
         });
 
         expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
-          'Filter applied: Kernel: 6.8',
+          'Filter applied: Kernel: 6.8. Showing 3 reports',
           'polite'
         );
       });
@@ -551,7 +578,7 @@ describe('ReportsComponent', () => {
         });
 
         expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
-          'Filter applied: Result: Compliant, Non-Compliant',
+          'Filter applied: Result: Compliant, Non-Compliant. Showing 3 reports',
           'polite'
         );
       });
@@ -566,7 +593,95 @@ describe('ReportsComponent', () => {
         });
 
         expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
-          'Filter applied: Started: 6/21/2023 - 6/22/2023',
+          'Filter applied: Started: 6/21/2023 - 6/22/2023. Showing 3 reports',
+          'polite'
+        );
+      });
+
+      it('should announce how many reports match once the filter applies', () => {
+        filterOn(mockReportsStore.setFilteredValuesKernel, '1.2.2');
+
+        closeFilterDialogWith(FilterName.Kernel, {
+          ...new Filters(),
+          kernel: '6.8',
+        });
+
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'Filter applied: Kernel: 6.8. Showing 2 reports',
+          'polite'
+        );
+      });
+
+      it('should announce a single matching report as "1 report"', () => {
+        filterOn(mockReportsStore.setFilteredValuesKernel, '1.2.3');
+
+        closeFilterDialogWith(FilterName.Kernel, {
+          ...new Filters(),
+          kernel: '6.8',
+        });
+
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'Filter applied: Kernel: 6.8. Showing 1 report',
+          'polite'
+        );
+      });
+
+      it('should announce that no report matches, as the empty table shows', () => {
+        filterOn(mockReportsStore.setFilteredValuesKernel, '9.9.9');
+
+        closeFilterDialogWith(FilterName.Kernel, {
+          ...new Filters(),
+          kernel: '9.9',
+        });
+
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'Filter applied: Kernel: 9.9. No reports match the search criteria',
+          'polite'
+        );
+      });
+
+      it('should announce a removed filter chip with the number of reports that match without it', () => {
+        showReportsWithFirmware('1.2.3');
+        fixture.detectChanges();
+        filterOn(mockReportsStore.setFilteredValues, null);
+
+        removeButtonOf('Result: compliant').click();
+
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'Filter removed: Result: compliant. Showing 3 reports',
+          'polite'
+        );
+      });
+
+      it('should announce "All filters cleared" with the number of reports', () => {
+        showReportsWithFirmware('1.2.3');
+        fixture.detectChanges();
+        filterOn(mockReportsStore.setFilteredValues, null);
+
+        (
+          compiled.querySelector(
+            'app-search .clear-button'
+          ) as HTMLButtonElement
+        ).click();
+
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'All filters cleared. Showing 3 reports',
+          'polite'
+        );
+      });
+
+      it('should announce a search added with Enter with the number of reports that match it', () => {
+        filterOn(mockReportsStore.setFilteredValues, '1.2.2');
+        const input = compiled.querySelector(
+          'app-search .search-input'
+        ) as HTMLInputElement;
+        input.value = '1.2.2';
+        input.dispatchEvent(new Event('input'));
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+        expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+          'Filter added: search: "1.2.2". Showing 2 reports',
           'polite'
         );
       });
