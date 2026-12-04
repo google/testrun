@@ -170,7 +170,8 @@ describe('NotificationService', () => {
 
       it('should keep focus where the page has moved it, not move it 1 second later', fakeAsync(() => {
         service.openSnackBar();
-        heading.focus();
+        // Without scrolling the window, which other specs read.
+        heading.focus({ preventScroll: true });
         tick(1000);
 
         expect(

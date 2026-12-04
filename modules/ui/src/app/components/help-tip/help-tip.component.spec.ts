@@ -102,6 +102,10 @@ describe('HelpTipComponent', () => {
 
   describe('#updateTipPosition', () => {
     beforeEach(() => {
+      // The tip is positioned in page coordinates, which add the window
+      // scroll. Specs that run earlier, in a random order, can leave the
+      // window scrolled.
+      window.scrollTo(0, 0);
       const mockTarget = document.createElement('div');
       spyOn(mockTarget, 'getBoundingClientRect').and.returnValue({
         top: 100,
