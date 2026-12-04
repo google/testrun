@@ -59,7 +59,7 @@ import {
   selectTestModules,
 } from '../../store/selectors';
 import { TestrunStore } from './testrun.store';
-import { setTestrunStatus } from '../../store/actions';
+import { setIsStopTestrun, setTestrunStatus } from '../../store/actions';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { NotificationService } from '../../services/notification.service';
 import { Profile } from '../../model/profile';
@@ -68,6 +68,9 @@ import { DownloadOptionsComponent } from './components/download-options/download
 import { TestrunTableComponent } from './components/testrun-table/testrun-table.component';
 import { TestrunStatusCardComponent } from './components/testrun-status-card/testrun-status-card.component';
 import { TestrunDialogService } from '../../services/testrun-dialog.service';
+import { HarnessLoader } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 
 /** Collapses whitespace the way the accessible name computation does. */
 function normalizeWhitespace(text: string): string {
@@ -135,6 +138,18 @@ function boxSides(
   return ['top', 'right', 'bottom', 'left'].map(side =>
     style.getPropertyValue(`${property}-${side}`)
   );
+}
+
+/**
+ * Focuses `element` as the Tab key does: the CDK `FocusMonitor` reports focus
+ * right after a key press as keyboard focus, which shows a `matTooltip`. It
+ * does not scroll the window, which other specs read.
+ */
+function focusWithKeyboard(element: HTMLElement): void {
+  document.body.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })
+  );
+  element.focus({ preventScroll: true });
 }
 
 describe('TestrunComponent', () => {
@@ -603,6 +618,86 @@ describe('TestrunComponent', () => {
         expect(window.getComputedStyle(tags).position).not.toBe('absolute');
       });
 
+      describe('tags (WCAG 2.4.3, 4.1.2)', () => {
+        const VSA_EXPLANATION =
+          'Device qualification requires Vendor Security Assessment';
+        let loader: HarnessLoader;
+
+        /** The tag that reads `text`. */
+        const getTag = (text: string): HTMLElement =>
+          Array.from(
+            compiled.querySelectorAll<HTMLElement>('.toolbar-tag')
+          ).find(tag => tag.textContent?.trim() === text) as HTMLElement;
+
+        beforeEach(async () => {
+          loader = TestbedHarnessEnvironment.loader(fixture);
+          // `MatTooltip` sets `aria-describedby` after the next render.
+          await fixture.whenStable();
+        });
+
+        it('should expose the VSA tag as a note, not as a generic element with a prohibited aria-label', () => {
+          const tag = getTag('VSA');
+
+          expect(tag.getAttribute('role')).toBe('note');
+          expect(tag.hasAttribute('aria-label'))
+            .withContext(
+              'aria-label is prohibited on generic elements and repeats "VSA"'
+            )
+            .toBeFalse();
+          // Screen readers read the tag once, from its visible text.
+          expect(visibleLabel(tag)).toBe('VSA');
+        });
+
+        it('should keep the VSA tag in the Tab order to show its explanation on keyboard focus', async () => {
+          const tag = getTag('VSA');
+          const tooltip = await loader.getHarness(
+            MatTooltipHarness.with({ selector: '.toolbar-tag' })
+          );
+
+          focusWithKeyboard(tag);
+
+          expect(tag.tabIndex).toBe(0);
+          expect(tag.getAttribute('role'))
+            .withContext('an element in the Tab order needs a valid role')
+            .toBe('note');
+          expect(await tooltip.isOpen())
+            .withContext(
+              JSON.stringify({
+                hasFocus: document.hasFocus(),
+                activeText: document.activeElement?.textContent?.trim(),
+              })
+            )
+            .toBeTrue();
+          expect(await tooltip.getTooltipText()).toBe(VSA_EXPLANATION);
+          expect(textOfIdRefs(tag.getAttribute('aria-describedby'))).toBe(
+            VSA_EXPLANATION
+          );
+        });
+
+        it('should show the other tags as plain text, out of the Tab order and without a tooltip that repeats them', async () => {
+          const tooltips = await loader.getAllHarnesses(
+            MatTooltipHarness.with({ selector: '.toolbar-tag' })
+          );
+
+          expect(tooltips.length)
+            .withContext('only the VSA tag has a tooltip')
+            .toBe(1);
+          ['Other tag', 'And one more'].forEach(text => {
+            const tag = getTag(text);
+
+            expect(tag.tabIndex).withContext(text).toBe(-1);
+            expect(tag.hasAttribute('role')).withContext(text).toBeFalse();
+            expect(tag.hasAttribute('aria-label'))
+              .withContext(text)
+              .toBeFalse();
+            // A description would repeat the tag text.
+            expect(tag.hasAttribute('aria-describedby'))
+              .withContext(text)
+              .toBeFalse();
+          });
+        });
+      });
+
       it('should enable horizontal scrolling on progress-table at narrow viewports', () => {
         const progressTable = compiled.querySelector(
           'section.progress-table'
@@ -827,6 +922,142 @@ describe('TestrunComponent', () => {
         ) as HTMLButtonElement;
 
         expect(startBtn).toBeNull();
+      });
+    });
+
+    describe('stopping Testrun from the "Stop Testrun?" dialog (WCAG 2.4.3, 3.2.2)', () => {
+      const focusManager = new FocusManagerService();
+      let sidebarActionsButton: HTMLButtonElement;
+
+      beforeEach(() => {
+        // The sidebar "+" Actions button, where focus used to jump 2 seconds
+        // after Testrun was stopped.
+        const sidebarMenu = document.createElement('app-side-button-menu');
+        sidebarActionsButton = document.createElement('button');
+        sidebarActionsButton.className = 'side-add-button';
+        sidebarActionsButton.setAttribute(
+          'aria-label',
+          'Start testing or create a device or risk profile'
+        );
+        sidebarMenu.appendChild(sidebarActionsButton);
+        document.body.appendChild(sidebarMenu);
+        // Moves focus for real, as the app does.
+        stateServiceMock.focusFirstElementInContainer.and.callFake(container =>
+          focusManager.focusFirstElementInContainer(container)
+        );
+        notificationServiceMock.dismissSnackBar.calls.reset();
+      });
+
+      afterEach(() => {
+        component.dialog.closeAll();
+        sidebarActionsButton.parentElement?.remove();
+        stateServiceMock.focusFirstElementInContainer.and.stub();
+      });
+
+      /** The page heading, which names the device under test. */
+      const heading = () =>
+        compiled.querySelector('h2.progress-title') as HTMLElement;
+      const stopButton = () =>
+        compiled.querySelector<HTMLButtonElement>('.stop-button');
+
+      /**
+       * Opens "Stop Testrun?" with the "Stop" button and closes it with its
+       * "Stop" or "Cancel" button or with Escape. On close, the dialog returns
+       * focus to the "Stop" button.
+       */
+      function closeStopTestrunDialogWith(
+        action: 'Stop' | 'Cancel' | 'Escape'
+      ): void {
+        stopButton()?.focus();
+        stopButton()?.click();
+        tick(500); // The opening animation, then the title announcement.
+        const dialog = document.querySelector(
+          '.stop-testrun mat-dialog-container'
+        ) as HTMLElement;
+        if (action === 'Escape') {
+          dialog.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'Escape',
+              code: 'Escape',
+              bubbles: true,
+            })
+          );
+        } else {
+          (
+            dialog.querySelector(
+              action === 'Stop' ? '.confirm-button' : '.cancel-button'
+            ) as HTMLButtonElement
+          ).click();
+        }
+        tick(500); // The closing animation.
+      }
+
+      /** Renders the status that stopping Testrun sets in the store. */
+      function renderCancellingStatus(): void {
+        testRunServiceMock.testrunInProgress.and.returnValue(false);
+        store.overrideSelector(
+          selectSystemStatus,
+          MOCK_PROGRESS_DATA_CANCELLING
+        );
+        store.refreshState();
+        fixture.detectChanges();
+      }
+
+      [
+        MOCK_PROGRESS_DATA_WAITING_FOR_DEVICE,
+        MOCK_PROGRESS_DATA_IN_PROGRESS,
+      ].forEach(systemStatus => {
+        describe(`while "${systemStatus.status}"`, () => {
+          beforeEach(() => {
+            testRunServiceMock.testrunInProgress.and.returnValue(true);
+            store.overrideSelector(selectSystemStatus, systemStatus);
+            store.overrideSelector(selectHasDevices, true);
+            fixture.detectChanges();
+          });
+
+          it('should move focus at once to the page heading, not 2 seconds later to the sidebar, when "Stop" is confirmed', fakeAsync(() => {
+            closeStopTestrunDialogWith('Stop');
+            renderCancellingStatus();
+
+            expect(stopButton())
+              .withContext('"Stop" is removed while cancelling')
+              .toBeNull();
+            expect(heading().textContent?.trim()).toBe(
+              'Delta 03-DIN-CPU 1.2.2'
+            );
+            expect(document.activeElement)
+              .withContext('at once')
+              .toBe(heading());
+            tick(2000);
+            expect(document.activeElement)
+              .withContext('2 seconds later')
+              .toBe(heading());
+            expect(document.activeElement).not.toBe(sidebarActionsButton);
+          }));
+
+          it('should dismiss the "taking longer than expected" snack bar when "Stop" is confirmed', fakeAsync(() => {
+            closeStopTestrunDialogWith('Stop');
+
+            expect(
+              notificationServiceMock.dismissSnackBar
+            ).toHaveBeenCalledOnceWith();
+          }));
+
+          (['Cancel', 'Escape'] as const).forEach(action => {
+            it(`should return focus to "Stop" and keep Testrun running when closed with ${action}`, fakeAsync(() => {
+              closeStopTestrunDialogWith(action);
+              tick(2000);
+
+              expect(document.activeElement).toBe(stopButton());
+              expect(store.dispatch).not.toHaveBeenCalledWith(
+                setIsStopTestrun()
+              );
+              expect(
+                notificationServiceMock.dismissSnackBar
+              ).not.toHaveBeenCalled();
+            }));
+          });
+        });
       });
     });
 

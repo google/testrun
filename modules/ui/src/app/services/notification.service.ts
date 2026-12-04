@@ -104,7 +104,12 @@ export class NotificationService {
       .afterDismissed()
       .pipe(take(1), delay(1000))
       .subscribe(() => {
-        this.focusManagerService.focusFirstElementInContainer();
+        // Only recovers focus lost with the snack bar's buttons: never moves it
+        // from where the user or the page has put it since, e.g. the Testing
+        // page heading once Testrun is stopped (WCAG 2.4.3, 3.2.2).
+        if (this.isFocusLost()) {
+          this.focusManagerService.focusFirstElementInContainer();
+        }
       });
   }
 
@@ -124,5 +129,11 @@ export class NotificationService {
       '.test-run-notification button, .snack-bar-info button'
     ) as HTMLButtonElement;
     btn?.focus();
+  }
+
+  /** Whether focus fell back to `<body>`, e.g. as its element was removed. */
+  private isFocusLost(): boolean {
+    const activeElement = document.activeElement;
+    return !activeElement || activeElement === document.body;
   }
 }

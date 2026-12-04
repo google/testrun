@@ -16,20 +16,22 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnDestroy,
   inject,
+  viewChild,
 } from '@angular/core';
 import {
   StatusOfTestrun,
   TestrunStatus,
   TestsResponse,
 } from '../../model/testrun-status';
-import { Subject, takeUntil, timer } from 'rxjs';
+import { Subject, takeUntil } from 'rxjs';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { SimpleDialogComponent } from '../../components/simple-dialog/simple-dialog.component';
 import { LoaderService } from '../../services/loader.service';
 import { LOADER_TIMEOUT_CONFIG_TOKEN } from '../../services/loaderConfig';
-import { FocusManagerService } from '../../services/focus-manager.service';
+import { NotificationService } from '../../services/notification.service';
 import { TestrunStore } from './testrun.store';
 import { TestRunService } from '../../services/test-run.service';
 import { TestModule } from '../../model/device';
@@ -81,7 +83,7 @@ export class TestrunComponent implements OnDestroy {
   private readonly testRunService = inject(TestRunService);
   dialog = inject(MatDialog);
   private readonly idGenerator = inject(_IdGenerator);
-  private readonly focusManagerService = inject(FocusManagerService);
+  private readonly notificationService = inject(NotificationService);
   testrunStore = inject(TestrunStore);
 
   public readonly StatusOfTestrun = StatusOfTestrun;
@@ -91,6 +93,9 @@ export class TestrunComponent implements OnDestroy {
   readonly startTestingInstructionsId = inject(_IdGenerator).getId(
     'app-start-testing-instructions-'
   );
+  /** The page heading, which stays rendered while Testrun is cancelling. */
+  private readonly progressTitle =
+    viewChild<ElementRef<HTMLElement>>('progressTitle');
 
   isTestrunInProgress(status?: string) {
     return this.testRunService.testrunInProgress(status);
@@ -145,10 +150,14 @@ export class TestrunComponent implements OnDestroy {
   }
   private setCancellingStatus() {
     this.testrunStore.setCancellingStatus();
-    const actionsButton = window.document.querySelector('app-side-button-menu');
-    timer(2000).subscribe(() => {
-      this.focusManagerService.focusFirstElementInContainer(actionsButton);
-    });
+    // Testrun no longer waits for the device: the "taking longer than
+    // expected" snack bar would only offer to stop it again.
+    this.notificationService.dismissSnackBar();
+    // The dialog has just returned focus to "Stop", which is removed while
+    // Testrun is cancelling. Move focus at once to the page heading above the
+    // "Cancelling" status rather than losing it, or moving it to the sidebar
+    // later (WCAG 2.4.3, 3.2.2).
+    this.progressTitle()?.nativeElement.focus();
   }
 
   private sendCloseRequest() {
