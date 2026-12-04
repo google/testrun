@@ -21,11 +21,12 @@ import {
   tick,
 } from '@angular/core/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { TimerComponent } from './timer.component';
 import {
-  TimerComponent,
   MONITORING_TIMER_STORAGE_KEY,
+  MonitoringTimerService,
   TimerSessionData,
-} from './timer.component';
+} from '../../../../services/monitoring-timer.service';
 
 /** Text a screen reader reads inside `element`, skipping `aria-hidden` subtrees. */
 function readableText(element: Element): string {
@@ -72,6 +73,7 @@ describe('TimerComponent', () => {
   let liveAnnouncerSpy: jasmine.SpyObj<LiveAnnouncer>;
 
   beforeEach(() => {
+    clearStoredTimerSession();
     liveAnnouncerSpy = jasmine.createSpyObj('LiveAnnouncer', ['announce']);
 
     TestBed.configureTestingModule({
@@ -86,6 +88,7 @@ describe('TimerComponent', () => {
 
   afterEach(() => {
     component.ngOnDestroy();
+    clearStoredTimerSession();
   });
 
   it('should create', () => {
@@ -317,48 +320,6 @@ describe('TimerComponent', () => {
       );
     });
 
-    it('should return session from sessionStorage if localStorage returns null', () => {
-      const now = Date.now();
-      const mockSession: TimerSessionData = {
-        startTime: now,
-        endTime: now + 60000,
-        duration: 60,
-      };
-
-      spyOn(localStorage, 'getItem').and.returnValue(null);
-      spyOn(sessionStorage, 'getItem').and.returnValue(
-        JSON.stringify(mockSession)
-      );
-
-      const session = component.getStoredSession();
-      expect(session).toEqual(mockSession);
-    });
-
-    it('should return null for getStoredSession if storage contains invalid JSON or whitespace', () => {
-      spyOn(localStorage, 'getItem').and.returnValue('   ');
-      expect(component.getStoredSession()).toBeNull();
-
-      (localStorage.getItem as jasmine.Spy).and.returnValue('invalid-json{{{');
-      expect(component.getStoredSession()).toBeNull();
-    });
-
-    it('should handle storage errors gracefully in saveSession, clearStoredSession, and getStoredSession', () => {
-      spyOn(localStorage, 'setItem').and.throwError('QuotaExceeded');
-      expect(() =>
-        component['saveSession']({
-          startTime: 0,
-          endTime: 100,
-          duration: 100,
-        })
-      ).not.toThrow();
-
-      spyOn(localStorage, 'removeItem').and.throwError('StorageError');
-      expect(() => component.clearStoredSession()).not.toThrow();
-
-      spyOn(localStorage, 'getItem').and.throwError('AccessError');
-      expect(component.getStoredSession()).toBeNull();
-    });
-
     it('should clear stored session when handleExpire is called', () => {
       const localRemoveSpy = spyOn(localStorage, 'removeItem');
       const sessionRemoveSpy = spyOn(sessionStorage, 'removeItem');
@@ -460,6 +421,93 @@ describe('TimerComponent', () => {
       discardPeriodicTasks();
     }));
   });
+
+  describe('Leaving and opening the Testing page again during monitoring', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('duration', 300);
+    });
+
+    /**
+     * Destroys the timer, as leaving the Testing page does, and shows a new
+     * one when the page is opened again `awayMs` later. Call inside `fakeAsync`.
+     */
+    function openPageAgainAfter(
+      awayMs: number
+    ): ComponentFixture<TimerComponent> {
+      fixture.destroy();
+      tick(awayMs);
+      const reopened = TestBed.createComponent(TimerComponent);
+      reopened.componentRef.setInput('duration', 300);
+      reopened.detectChanges();
+      return reopened;
+    }
+
+    it('should show the actual remaining time instead of starting over', fakeAsync(() => {
+      fixture.detectChanges();
+      tick(60_000);
+
+      const reopened = openPageAgainAfter(30_000);
+      const timeValue = (reopened.nativeElement as HTMLElement).querySelector(
+        '#monitoring-timer-value'
+      );
+
+      expect(reopened.componentInstance.remainingSeconds).toBe(210);
+      expect(timeValue?.textContent?.trim()).toBe('03:30');
+
+      tick(1000);
+      reopened.detectChanges();
+
+      expect(timeValue?.textContent?.trim()).toBe('03:29');
+      reopened.destroy();
+    }));
+
+    it('should keep the saved countdown when the page is left', fakeAsync(() => {
+      fixture.detectChanges();
+      tick(60_000);
+
+      fixture.destroy();
+
+      expect(localStorage.getItem(MONITORING_TIMER_STORAGE_KEY)).not.toBeNull();
+    }));
+
+    it('should not announce that monitoring completed when the page is left', fakeAsync(() => {
+      fixture.detectChanges();
+      tick(60_000);
+      liveAnnouncerSpy.announce.calls.reset();
+
+      fixture.destroy();
+
+      expect(liveAnnouncerSpy.announce).not.toHaveBeenCalled();
+    }));
+
+    it('should announce that monitoring is in progress, not that it started, when the page is opened again', fakeAsync(() => {
+      fixture.detectChanges();
+      tick(60_000);
+      liveAnnouncerSpy.announce.calls.reset();
+
+      const reopened = openPageAgainAfter(30_000);
+
+      expect(liveAnnouncerSpy.announce).toHaveBeenCalledOnceWith(
+        'Monitoring in progress. 4 minutes remaining.',
+        'polite'
+      );
+      reopened.destroy();
+    }));
+
+    it('should announce that monitoring started when shown as the Monitoring phase starts', fakeAsync(() => {
+      // The app saves the countdown as soon as the Monitoring phase starts.
+      TestBed.inject(MonitoringTimerService).startSession(300);
+
+      fixture.detectChanges();
+
+      expect(component.remainingSeconds).toBe(300);
+      expect(liveAnnouncerSpy.announce).toHaveBeenCalledOnceWith(
+        'Monitoring started. 5 minutes remaining.',
+        'polite'
+      );
+      discardPeriodicTasks();
+    }));
+  });
 });
 
 describe('TimerComponent milestone announcements', () => {
@@ -471,6 +519,10 @@ describe('TimerComponent milestone announcements', () => {
     TestBed.configureTestingModule({ imports: [TimerComponent] });
     fixture = TestBed.createComponent(TimerComponent);
     fixture.componentRef.setInput('duration', 120);
+  });
+
+  afterEach(() => {
+    clearStoredTimerSession();
   });
 
   /** Expects one element in the page to hold `message`: a polite live region outside the timer. */
