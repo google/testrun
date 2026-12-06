@@ -13,7 +13,6 @@
     wrong_ip: "10.10.10.99"           
     target_ip: "10.10.10.1"       
     iface: "ens5"
-    vars:
     scapy_venv_path: /opt/scapy-venv
     ntp_script_path: /usr/local/bin/send_ntp_both.py
     ntp_service_path: /etc/systemd/system/ntp-both-sender.service
@@ -681,6 +680,61 @@
         state: present
         sysctl_set: yes
         reload: yes
+
+
+    # SSDP / UPnP (UDP/1900)
+
+    - name: Create fake SSDP/UPnP responder script
+      copy:
+        dest: /usr/local/bin/fake-ssdp-1900.py
+        mode: '0755'
+        content: |
+          #!/usr/bin/env python3
+          import socket
+
+          LISTEN_IP = "0.0.0.0"
+          LISTEN_PORT = 1900
+
+          sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+          sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+          sock.bind((LISTEN_IP, LISTEN_PORT))
+
+          response = (
+              "HTTP/1.1 200 OK\r\n"
+              "CACHE-CONTROL: max-age=1800\r\n"
+              "ST: upnp:rootdevice\r\n"
+              "USN: uuid:12345678-1234-1234-1234-1234567890ab::upnp:rootdevice\r\n"
+              "SERVER: Linux/5.x UPnP/1.0 FakeSSDP/1.0\r\n\r\n"
+          ).encode("utf-8")
+
+          while True:
+              data, addr = sock.recvfrom(4096)
+              if data:
+                  sock.sendto(response, addr)
+
+    - name: Create systemd unit for SSDP/UPnP listener on UDP/1900
+      copy:
+        dest: /etc/systemd/system/fake-ssdp-1900.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Fake SSDP/UPnP Listener on UDP 1900
+          After=network.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/bin/python3 /usr/local/bin/fake-ssdp-1900.py
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Reload systemd and start fake-ssdp-1900 service
+      systemd:
+        daemon_reload: yes
+        name: fake-ssdp-1900
+        enabled: yes
+        state: started
 
   handlers:
     - name: Restart vsftpd
