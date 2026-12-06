@@ -794,6 +794,79 @@
         enabled: yes
         state: started
 
+    # WS-Discovery (UDP/3702)
+
+    - name: Create fake WS-Discovery responder script
+      copy:
+        dest: /usr/local/bin/fake-wsdiscovery-3702.py
+        mode: '0755'
+        content: |
+          #!/usr/bin/env python3
+          import socket
+          import uuid
+
+          LISTEN_IP = "0.0.0.0"
+          LISTEN_PORT = 3702
+
+          sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+          sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+          sock.bind((LISTEN_IP, LISTEN_PORT))
+
+          while True:
+              data, addr = sock.recvfrom(8192)
+              if data:
+                  relates_to = f"urn:uuid:{uuid.uuid4()}"
+                  endpoint_urn = "urn:uuid:11112222-3333-4444-5555-666677778888"
+                  response = (
+                      '<?xml version="1.0" encoding="UTF-8"?>'
+                      '<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" '
+                      'xmlns:wsa="http://schemas.xmlsoap.org/ws/2004/08/addressing" '
+                      'xmlns:wsd="http://schemas.xmlsoap.org/ws/2005/04/discovery">'
+                      '<soap:Header>'
+                      f'<wsa:MessageID>urn:uuid:{uuid.uuid4()}</wsa:MessageID>'
+                      f'<wsa:RelatesTo>{relates_to}</wsa:RelatesTo>'
+                      '<wsa:To>http://schemas.xmlsoap.org/ws/2004/08/addressing/role/anonymous</wsa:To>'
+                      '<wsa:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/ProbeMatches</wsa:Action>'
+                      '</soap:Header>'
+                      '<soap:Body>'
+                      '<wsd:ProbeMatches>'
+                      '<wsd:ProbeMatch>'
+                      '<wsa:EndpointReference>'
+                      f'<wsa:Address>{endpoint_urn}</wsa:Address>'
+                      '</wsa:EndpointReference>'
+                      '<wsd:Types>dn:NetworkVideoTransmitter</wsd:Types>'
+                      '<wsd:MetadataVersion>1</wsd:MetadataVersion>'
+                      '</wsd:ProbeMatch>'
+                      '</wsd:ProbeMatches>'
+                      '</soap:Body>'
+                      '</soap:Envelope>'
+                  ).encode("utf-8")
+                  sock.sendto(response, addr)
+
+    - name: Create systemd unit for WS-Discovery listener on UDP/3702
+      copy:
+        dest: /etc/systemd/system/fake-wsdiscovery-3702.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Fake WS-Discovery Listener on UDP 3702
+          After=network.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/bin/python3 /usr/local/bin/fake-wsdiscovery-3702.py
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Reload systemd and start fake-wsdiscovery-3702 service
+      systemd:
+        daemon_reload: yes
+        name: fake-wsdiscovery-3702
+        enabled: yes
+        state: started
+
   handlers:
     - name: Restart vsftpd
       service:
