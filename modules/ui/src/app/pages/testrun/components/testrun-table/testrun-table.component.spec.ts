@@ -510,6 +510,109 @@ describe('ProgressTableComponent', () => {
         );
       });
 
+      describe('instructions', () => {
+        // A test run in progress, as in the bug report: no result has a
+        // details button yet.
+        const RUNNING_RESULTS: IResult[] = [
+          TEST_DATA_RESULT[0],
+          {
+            name: 'protocol.valid_bacnet',
+            description: 'BACnet discovery could detect the device',
+            result: StatusOfTestResult.InProgress,
+            required_result: RequiredResult.RequiredIfApplicable,
+          },
+          {
+            name: 'security.services.ftp',
+            description: 'The device should not run an FTP server',
+            result: StatusOfTestResult.NotStarted,
+            required_result: RequiredResult.Required,
+          },
+        ];
+
+        const setResults = (results: IResult[]): void => {
+          fixture.componentRef.setInput('dataSource', results);
+          fixture.detectChanges();
+        };
+        const getTable = (): HTMLElement =>
+          compiled.querySelector('mat-table') as HTMLElement;
+        const getHeaderRow = (): HTMLElement =>
+          compiled.querySelector('mat-header-row') as HTMLElement;
+
+        /** Expects no instructions, and no table description pointing to them. */
+        const expectNoInstructions = (): void => {
+          expect(compiled.querySelectorAll(DETAILS_BUTTON).length)
+            .withContext('details buttons')
+            .toBe(0);
+          expect(
+            (compiled.textContent ?? '').replace(/\s+/g, ' ')
+          ).not.toContain(INSTRUCTIONS);
+          expect(getTable().hasAttribute('aria-describedby'))
+            .withContext('the table is not described by missing instructions')
+            .toBeFalse();
+        };
+
+        it('should not show the instructions while tests are running and no result has a details button', () => {
+          setResults(RUNNING_RESULTS);
+
+          expectNoInstructions();
+        });
+
+        it('should not show the instructions when no result has a details button', () => {
+          setResults([
+            TEST_DATA_RESULT[1], // Non-Compliant without steps to resolve
+            ERROR_WITHOUT_DETAILS,
+            COMPLIANT_WITH_DETAILS,
+          ]);
+
+          expectNoInstructions();
+        });
+
+        it('should start the table header at the top of the table without the instructions', () => {
+          setResults(RUNNING_RESULTS);
+
+          expect(getHeaderRow().getBoundingClientRect().top).toBe(
+            compiled.getBoundingClientRect().top
+          );
+        });
+
+        (
+          [
+            [
+              'a non-compliant result with steps to resolve',
+              NON_COMPLIANT_WITH_STEPS,
+            ],
+            ['an error result with details', ERROR_WITH_DETAILS],
+          ] as const
+        ).forEach(([kind, result]) => {
+          it(`should show the instructions above the table once ${kind} arrives`, () => {
+            setResults(RUNNING_RESULTS);
+            setResults([...RUNNING_RESULTS, result]);
+
+            const table = getTable();
+            const instructions = getInstructions(table);
+            expect(textOfIdRefs(table.getAttribute('aria-describedby'))).toBe(
+              INSTRUCTIONS
+            );
+            expect(
+              instructions?.getBoundingClientRect().height
+            ).toBeGreaterThan(1);
+            expect(instructions?.getBoundingClientRect().bottom)
+              .withContext('the instructions end above the table header')
+              .toBeLessThanOrEqual(getHeaderRow().getBoundingClientRect().top);
+          });
+        });
+
+        it('should remove the instructions when a new test run has no result with a details button', () => {
+          expect(textOfIdRefs(getTable().getAttribute('aria-describedby')))
+            .withContext('before the new test run')
+            .toBe(INSTRUCTIONS);
+
+          setResults(RUNNING_RESULTS);
+
+          expectNoInstructions();
+        });
+      });
+
       describe('test result dialog (WCAG 1.3.1, 2.4.6, 4.1.2)', () => {
         afterEach(() => {
           component.dialog.closeAll();
