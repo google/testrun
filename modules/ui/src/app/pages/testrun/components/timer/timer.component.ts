@@ -27,15 +27,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { Subject, Subscription, interval } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { MonitoringTimerService } from '../../../../services/monitoring-timer.service';
 
-export const MONITORING_TIMER_STORAGE_KEY = 'testrun_monitoring_timer_session';
 export const DEFAULT_MONITOR_PERIOD = 300;
-
-export interface TimerSessionData {
-  startTime: number;
-  endTime: number;
-  duration: number;
-}
 
 @Component({
   selector: 'app-timer, app-testrun-timer',
@@ -49,6 +43,7 @@ export class TimerComponent implements OnInit, OnDestroy {
 
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly liveAnnouncer = inject(LiveAnnouncer, { optional: true });
+  private readonly monitoringTimer = inject(MonitoringTimerService);
 
   public remainingSeconds = 0;
   public totalDuration = DEFAULT_MONITOR_PERIOD;
@@ -113,11 +108,12 @@ export class TimerComponent implements OnInit, OnDestroy {
   }
 
   public startTimer(): void {
-    const existingSession = this.getStoredSession();
     const now = Date.now();
+    const existingSession = this.monitoringTimer.getActiveSession(now);
 
-    if (existingSession && existingSession.endTime > now) {
-      // Resume from saved session (e.g. browser refresh during monitoring)
+    if (existingSession) {
+      // Resume the countdown of the current Monitoring phase (e.g. when the
+      // Testing page is opened again or the browser is refreshed)
       this.startTime = existingSession.startTime;
       this.endTime = existingSession.endTime;
       this.totalDuration = existingSession.duration;
@@ -127,14 +123,13 @@ export class TimerComponent implements OnInit, OnDestroy {
       );
     } else {
       // Initiate fresh countdown
-      this.startTime = now;
-      this.endTime = now + this.totalDuration * 1000;
+      const session = this.monitoringTimer.startSession(
+        this.totalDuration,
+        now
+      );
+      this.startTime = session.startTime;
+      this.endTime = session.endTime;
       this.remainingSeconds = this.totalDuration;
-      this.saveSession({
-        startTime: this.startTime,
-        endTime: this.endTime,
-        duration: this.totalDuration,
-      });
     }
 
     if (this.remainingSeconds <= 0) {
@@ -190,14 +185,20 @@ export class TimerComponent implements OnInit, OnDestroy {
   private handleExpire(): void {
     this.isExpired = true;
     this.stopTimer();
-    this.clearStoredSession();
+    this.monitoringTimer.clearSession();
     this.announceText('Monitoring period completed');
     this.cdr.markForCheck();
   }
 
   private announceInitial(): void {
     const minutes = Math.ceil(this.remainingSeconds / 60);
-    const text = `Monitoring started. ${minutes} minute${minutes !== 1 ? 's' : ''} remaining.`;
+    // Only a countdown that has just started has its full period left; a
+    // resumed one (e.g. on opening the Testing page again) is in progress.
+    const phase =
+      this.remainingSeconds < this.totalDuration
+        ? 'Monitoring in progress'
+        : 'Monitoring started';
+    const text = `${phase}. ${minutes} minute${minutes !== 1 ? 's' : ''} remaining.`;
     this.announceText(text);
   }
 
@@ -232,41 +233,12 @@ export class TimerComponent implements OnInit, OnDestroy {
     }
   }
 
-  private saveSession(session: TimerSessionData): void {
-    try {
-      const serialized = JSON.stringify(session);
-      localStorage.setItem(MONITORING_TIMER_STORAGE_KEY, serialized);
-      sessionStorage.setItem(MONITORING_TIMER_STORAGE_KEY, serialized);
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
-  public getStoredSession(): TimerSessionData | null {
-    try {
-      const raw =
-        localStorage.getItem(MONITORING_TIMER_STORAGE_KEY) ||
-        sessionStorage.getItem(MONITORING_TIMER_STORAGE_KEY);
-      if (raw && raw.trim() !== '') {
-        return JSON.parse(raw) as TimerSessionData;
-      }
-    } catch {
-      // Ignore storage parse errors
-    }
-    return null;
-  }
-
-  public clearStoredSession(): void {
-    try {
-      localStorage.removeItem(MONITORING_TIMER_STORAGE_KEY);
-      sessionStorage.removeItem(MONITORING_TIMER_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
   ngOnDestroy(): void {
-    this.handleExpire();
+    // Leaving the Testing page destroys the timer while monitoring goes on:
+    // stop ticking, but keep the saved countdown and announce nothing, so the
+    // timer resumes with the actual remaining time when the page is opened
+    // again. The countdown is forgotten once the Monitoring phase ends.
+    this.stopTimer();
     this.destroy$.next();
     this.destroy$.complete();
   }

@@ -30,6 +30,7 @@ import {
   MOCK_PROGRESS_DATA_WAITING_FOR_DEVICE,
   MOCK_PROGRESS_DATA_WITH_ERROR,
 } from '../../../../mocks/testrun.mock';
+import { MonitoringTimerService } from '../../../../services/monitoring-timer.service';
 
 describe('ProgressStatusCardComponent', () => {
   let component: TestrunStatusCardComponent;
@@ -417,9 +418,14 @@ describe('ProgressStatusCardComponent', () => {
 
     describe('with available systemStatus$ data, as Monitoring', () => {
       beforeEach(() => {
+        TestBed.inject(MonitoringTimerService).clearSession();
         component.systemStatus = MOCK_PROGRESS_DATA_MONITORING;
         component.monitorPeriod = 300;
         fixture.detectChanges();
+      });
+
+      afterEach(() => {
+        TestBed.inject(MonitoringTimerService).clearSession();
       });
 
       it('should have progress card content', () => {

@@ -17,7 +17,13 @@
 import { Injectable, inject } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { map, switchMap, tap, withLatestFrom } from 'rxjs/operators';
+import {
+  distinctUntilChanged,
+  map,
+  switchMap,
+  tap,
+  withLatestFrom,
+} from 'rxjs/operators';
 
 import * as AppActions from './actions';
 import { AppState } from './state';
@@ -33,7 +39,11 @@ import {
   EMPTY,
   Subscription,
 } from 'rxjs';
-import { selectIsOpenWaitSnackBar, selectSystemStatus } from './selectors';
+import {
+  selectIsOpenWaitSnackBar,
+  selectSystemConfig,
+  selectSystemStatus,
+} from './selectors';
 import {
   IDLE_STATUS,
   StatusOfTestrun,
@@ -55,6 +65,7 @@ import { DeviceStatus } from '../model/device';
 import { TestRunMqttService } from '../services/test-run-mqtt.service';
 import { MqttErrorDialogService } from '../services/mqtt-error-dialog.service';
 import { LoaderService } from '../services/loader.service';
+import { MonitoringTimerService } from '../services/monitoring-timer.service';
 import { InternetConnection } from '../model/topic';
 import { SystemConfig, SystemInterfaces } from '../model/setting';
 
@@ -69,6 +80,7 @@ export class AppEffects {
   private loaderService = inject(LoaderService);
   private store = inject<Store<AppState>>(Store);
   private notificationService = inject(NotificationService);
+  private monitoringTimerService = inject(MonitoringTimerService);
 
   private isSinglePortMode: boolean | undefined = false;
   private statusSubscription: Subscription | undefined;
@@ -151,6 +163,40 @@ export class AppEffects {
       })
     );
   });
+
+  /**
+   * Ties the monitoring countdown to the Monitoring phase rather than to the
+   * timer on the Testing page, which is destroyed whenever another page is
+   * opened. Starts the countdown when the phase starts, on any page, unless
+   * one is already running (e.g. after a browser refresh), and forgets it
+   * when the phase ends, so that the next phase starts a new one.
+   */
+  onMonitoringPhaseChange$ = createEffect(
+    () => {
+      return this.actions$.pipe(
+        ofType(AppActions.setTestrunStatus),
+        map(
+          ({ systemStatus }) =>
+            systemStatus?.status === StatusOfTestrun.Monitoring
+        ),
+        distinctUntilChanged(),
+        withLatestFrom(this.store.select(selectSystemConfig)),
+        tap(([isMonitoring, systemConfig]) => {
+          if (!isMonitoring) {
+            this.monitoringTimerService.clearSession();
+          } else if (
+            systemConfig?.monitor_period &&
+            !this.monitoringTimerService.getActiveSession()
+          ) {
+            this.monitoringTimerService.startSession(
+              Number(systemConfig.monitor_period)
+            );
+          }
+        })
+      );
+    },
+    { dispatch: false }
+  );
 
   onFetchSystemStatus$ = createEffect(() => {
     return this.actions$.pipe(

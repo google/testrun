@@ -29,12 +29,18 @@ import { Action } from '@ngrx/store';
 import * as actions from './actions';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { AppState } from './state';
-import { selectIsOpenWaitSnackBar, selectSystemStatus } from './selectors';
+import {
+  selectIsOpenWaitSnackBar,
+  selectSystemConfig,
+  selectSystemStatus,
+} from './selectors';
 import { device, expired_device } from '../mocks/device.mock';
 import {
+  MOCK_PROGRESS_DATA_CANCELLED,
   MOCK_PROGRESS_DATA_CANCELLING,
   MOCK_PROGRESS_DATA_COMPLIANT,
   MOCK_PROGRESS_DATA_IN_PROGRESS,
+  MOCK_PROGRESS_DATA_MONITORING,
   MOCK_PROGRESS_DATA_WAITING_FOR_DEVICE,
 } from '../mocks/testrun.mock';
 import {
@@ -47,11 +53,16 @@ import { NotificationService } from '../services/notification.service';
 import { PROFILE_MOCK } from '../mocks/profile.mock';
 import { throwError } from 'rxjs/internal/observable/throwError';
 import { HttpErrorResponse } from '@angular/common/http';
-import { IDLE_STATUS, StatusOfTestrun } from '../model/testrun-status';
+import {
+  IDLE_STATUS,
+  StatusOfTestrun,
+  TestrunStatus,
+} from '../model/testrun-status';
 import { HISTORY } from '../mocks/reports.mock';
 import { TestRunMqttService } from '../services/test-run-mqtt.service';
 import { MqttErrorDialogService } from '../services/mqtt-error-dialog.service';
 import { LoaderService } from '../services/loader.service';
+import { MonitoringTimerService } from '../services/monitoring-timer.service';
 
 describe('Effects', () => {
   let actions$ = new Observable<Action>();
@@ -78,6 +89,7 @@ describe('Effects', () => {
       'getConnectionState',
       'isConnected',
     ]);
+  let monitoringTimerServiceMock: jasmine.SpyObj<MonitoringTimerService>;
 
   beforeEach(() => {
     testRunServiceMock = jasmine.createSpyObj('testRunServiceMock', [
@@ -110,6 +122,11 @@ describe('Effects', () => {
     mqttErrorDialogServiceMock.open.calls.reset();
     loaderServiceMock.setLoading.calls.reset();
     notificationServiceMock.dismissSnackBar.calls.reset();
+    monitoringTimerServiceMock = jasmine.createSpyObj(
+      'monitoringTimerServiceMock',
+      ['getActiveSession', 'startSession', 'clearSession']
+    );
+    monitoringTimerServiceMock.getActiveSession.and.returnValue(null);
 
     TestBed.configureTestingModule({
       providers: [
@@ -122,6 +139,10 @@ describe('Effects', () => {
           useValue: mqttErrorDialogServiceMock,
         },
         { provide: LoaderService, useValue: loaderServiceMock },
+        {
+          provide: MonitoringTimerService,
+          useValue: monitoringTimerServiceMock,
+        },
         provideMockActions(() => actions$),
         provideMockStore({}),
       ],
@@ -161,6 +182,104 @@ describe('Effects', () => {
         actions.setDeviceInProgress({ device: status.device })
       );
       done();
+    });
+  });
+
+  describe('onMonitoringPhaseChange$', () => {
+    /** Runs the effect over status updates, as received in this order. */
+    function receiveStatuses(...statuses: TestrunStatus[]): void {
+      actions$ = of(
+        ...statuses.map(systemStatus =>
+          actions.setTestrunStatus({ systemStatus })
+        )
+      );
+      effects.onMonitoringPhaseChange$.subscribe();
+    }
+
+    beforeEach(() => {
+      store.overrideSelector(selectSystemConfig, {
+        network: {},
+        monitor_period: 300,
+      });
+    });
+
+    it('should start the countdown when the Monitoring phase starts', () => {
+      receiveStatuses(
+        MOCK_PROGRESS_DATA_WAITING_FOR_DEVICE,
+        MOCK_PROGRESS_DATA_MONITORING
+      );
+
+      expect(monitoringTimerServiceMock.startSession).toHaveBeenCalledOnceWith(
+        300
+      );
+    });
+
+    it('should start the countdown once however often Monitoring is received', () => {
+      receiveStatuses(
+        MOCK_PROGRESS_DATA_MONITORING,
+        MOCK_PROGRESS_DATA_MONITORING,
+        MOCK_PROGRESS_DATA_MONITORING
+      );
+
+      expect(monitoringTimerServiceMock.startSession).toHaveBeenCalledTimes(1);
+      expect(monitoringTimerServiceMock.clearSession).not.toHaveBeenCalled();
+    });
+
+    it('should keep a running countdown, e.g. after a browser refresh', () => {
+      monitoringTimerServiceMock.getActiveSession.and.returnValue({
+        startTime: 0,
+        endTime: 300_000,
+        duration: 300,
+      });
+
+      receiveStatuses(MOCK_PROGRESS_DATA_MONITORING);
+
+      expect(monitoringTimerServiceMock.startSession).not.toHaveBeenCalled();
+      expect(monitoringTimerServiceMock.clearSession).not.toHaveBeenCalled();
+    });
+
+    it('should not start a countdown without a monitoring period', () => {
+      store.overrideSelector(selectSystemConfig, { network: {} });
+      store.refreshState();
+
+      receiveStatuses(MOCK_PROGRESS_DATA_MONITORING);
+
+      expect(monitoringTimerServiceMock.startSession).not.toHaveBeenCalled();
+    });
+
+    [
+      MOCK_PROGRESS_DATA_IN_PROGRESS,
+      MOCK_PROGRESS_DATA_CANCELLING,
+      MOCK_PROGRESS_DATA_CANCELLED,
+      IDLE_STATUS,
+    ].forEach(nextStatus => {
+      it(`should forget the countdown when the Monitoring phase ends with "${nextStatus.status}"`, () => {
+        receiveStatuses(
+          MOCK_PROGRESS_DATA_MONITORING,
+          nextStatus,
+          nextStatus,
+          nextStatus
+        );
+
+        expect(monitoringTimerServiceMock.clearSession).toHaveBeenCalledTimes(
+          1
+        );
+        expect(monitoringTimerServiceMock.startSession).toHaveBeenCalledBefore(
+          monitoringTimerServiceMock.clearSession
+        );
+      });
+    });
+
+    it('should start a new countdown when the next Monitoring phase starts', () => {
+      receiveStatuses(
+        MOCK_PROGRESS_DATA_MONITORING,
+        MOCK_PROGRESS_DATA_CANCELLED,
+        MOCK_PROGRESS_DATA_WAITING_FOR_DEVICE,
+        MOCK_PROGRESS_DATA_MONITORING
+      );
+
+      expect(monitoringTimerServiceMock.startSession).toHaveBeenCalledTimes(2);
+      expect(monitoringTimerServiceMock.clearSession).toHaveBeenCalledTimes(1);
     });
   });
 
