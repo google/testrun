@@ -412,7 +412,9 @@
           ]
         },
         "recommendations": [
-          "Disable the SSDP server"
+          "Disable UpnP and SSDP services on the device so UDP port 1900 remains closed",
+          "Block inbound and multicast UDP port 1900 traffic to prevent to prevent unauthorized UPnP automatic port mapping (NAt traversal) ans DDoS resource exhaustion",
+          "Ensure UDP port 1900 returns a closed state rather than dropping packets."
         ]
       },
       {
