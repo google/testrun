@@ -456,7 +456,8 @@
           ]
         },
         "recommendations": [
-          "Disable WS-Discovery"
+          "Disable WS-Discovery services on the device to prevent remote code execution and botnet exploitation",
+          "Block inbound and outbound traffic on UDP port 3702 in the device firewall3702 steps to resolve"
         ]
       }
     ]
