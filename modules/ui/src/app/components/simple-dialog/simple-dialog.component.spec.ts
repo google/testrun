@@ -217,16 +217,40 @@ describe('DeleteFormComponent', () => {
         icon: 'error',
         title: 'Connection Error',
         content: 'content',
+        confirmName: 'Reload',
         isPersistent: true,
       };
       component.disableEscape = true;
       fixture.detectChanges();
     });
 
-    it('should not render cancel and confirm buttons', () => {
+    // WCAG 2.1.1, 2.1.2: Escape is ignored, so the action is the way out.
+    it('should offer its action as the only control, without a cancel button', () => {
+      const action = compiled.querySelector(
+        'mat-dialog-actions .confirm-button'
+      ) as HTMLButtonElement | null;
+
       expect(compiled.querySelector('.cancel-button')).toBeNull();
-      expect(compiled.querySelector('.confirm-button')).toBeNull();
-      expect(compiled.querySelector('mat-dialog-actions')).toBeNull();
+      expect(action).withContext('action button').not.toBeNull();
+      expect(compiled.querySelectorAll('button').length).toBe(1);
+      // A native, enabled button is reached with Tab and activated with Enter
+      // or Space.
+      expect(action?.tagName).toBe('BUTTON');
+      expect(action?.type).toBe('button');
+      expect(action?.disabled).toBeFalse();
+      expect(action?.textContent?.trim()).toBe('Reload');
+    });
+
+    it('should close dialog with true when its action is activated', () => {
+      const closeSpy = spyOn(component.dialogRef, 'close');
+      const action = compiled.querySelector(
+        '.confirm-button'
+      ) as HTMLButtonElement | null;
+      expect(action).withContext('action button').not.toBeNull();
+
+      action?.click(); // Enter or Space on a button clicks it.
+
+      expect(closeSpy).toHaveBeenCalledOnceWith(true);
     });
 
     it('should still render title and content', () => {
