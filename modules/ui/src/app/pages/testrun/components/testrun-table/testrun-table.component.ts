@@ -105,6 +105,14 @@ export class TestrunTableComponent {
     );
   }
 
+  /**
+   * Whether any result has a details button, which the instructions above the
+   * table are about. Tests that are running or not started have none.
+   */
+  hasAnyResultDetails(results: readonly IResult[]): boolean {
+    return results.some(result => this.hasResultDetails(result));
+  }
+
   /** Unique accessible name, also shown as the tooltip, of a details button. */
   getDetailsButtonLabel(testResult: IResult): string {
     return testResult.recommendations?.length
