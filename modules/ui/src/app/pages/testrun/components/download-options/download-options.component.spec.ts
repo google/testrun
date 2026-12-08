@@ -33,9 +33,11 @@ import {
   TAB,
   UP_ARROW,
 } from '@angular/cdk/keycodes';
-import { MatDialogConfig } from '@angular/material/dialog';
+import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { DownloadReportZipComponent } from '../../../../components/download-report-zip/download-report-zip.component';
+import { DialogCloseAction } from '../../../../components/download-zip-modal/download-zip-modal.component';
+import { TestingType } from '../../../../model/device';
 
 interface GAEvent {
   event: string;
@@ -138,7 +140,10 @@ describe('DownloadOptionsComponent', () => {
   let component: DownloadOptionsComponent;
   let fixture: ComponentFixture<DownloadOptionsComponent>;
   const testrunServiceMock: jasmine.SpyObj<TestRunService> =
-    jasmine.createSpyObj('testrunServiceMock', ['downloadZip']);
+    jasmine.createSpyObj('testrunServiceMock', [
+      'downloadZip',
+      'getReportLink',
+    ]);
 
   beforeEach(async () => {
     // @ts-expect-error data layer should be defined
@@ -412,6 +417,13 @@ describe('DownloadOptionsComponent', () => {
         dialogOpenSpy = spyOn(zipItem.dialog, 'open');
       });
 
+      afterEach(() => {
+        // Closes as Cancel does: the dialog expects a close action.
+        TestBed.inject(MatDialog).openDialogs.forEach(dialogRef =>
+          dialogRef.close({ action: DialogCloseAction.Close })
+        );
+      });
+
       [
         { name: 'a click', activate: (item: HTMLElement) => item.click() },
         {
@@ -447,6 +459,64 @@ describe('DownloadOptionsComponent', () => {
         )
           .withContext('the closed menu item can no longer take focus')
           .toBe(downloadButton);
+      });
+
+      it('should open the ZIP dialog with the device and start of the test run', () => {
+        menuItems()[1].click();
+        fixture.detectChanges();
+
+        const { data } = dialogOpenSpy.calls.mostRecent()
+          .args[1] as MatDialogConfig;
+        expect(data)
+          .withContext('the dialog names the ZIP file after them')
+          .toEqual(
+            jasmine.objectContaining({
+              device: MOCK_PROGRESS_DATA_COMPLIANT.device,
+              started: MOCK_PROGRESS_DATA_COMPLIANT.started,
+              isPilot: false,
+            })
+          );
+      });
+
+      it('should tell the ZIP dialog that the test run is a Pilot one', () => {
+        fixture.componentRef.setInput('data', {
+          ...MOCK_PROGRESS_DATA_COMPLIANT,
+          device: {
+            ...MOCK_PROGRESS_DATA_COMPLIANT.device,
+            test_pack: TestingType.Pilot,
+          },
+        });
+        fixture.detectChanges();
+
+        menuItems()[1].click();
+        fixture.detectChanges();
+
+        const { data } = dialogOpenSpy.calls.mostRecent()
+          .args[1] as MatDialogConfig;
+        expect(data)
+          .withContext('the dialog reports Pilot ZIP downloads')
+          .toEqual(jasmine.objectContaining({ isPilot: true }));
+      });
+
+      it('should download the ZIP file, named after the device, from the ZIP dialog', async () => {
+        testrunServiceMock.getReportLink.and.callFake(url => url);
+        testrunServiceMock.downloadZip.calls.reset();
+        dialogOpenSpy.and.callThrough();
+        menuItems()[1].click();
+        await fixture.whenStable();
+
+        (
+          document.querySelector(
+            'app-download-zip-modal .download-button'
+          ) as HTMLButtonElement
+        ).click();
+        await fixture.whenStable();
+
+        expect(testrunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
+          '/export/123',
+          '',
+          'Delta_03-DIN-CPU_1.2.2_2023-06-22T09:20:00.123Z'
+        );
       });
     });
   });

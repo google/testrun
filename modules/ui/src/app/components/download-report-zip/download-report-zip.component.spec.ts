@@ -120,6 +120,16 @@ describe('DownloadReportZipComponent', () => {
 
       expect(compiled.getAttribute('role')).toEqual('menuitem');
     });
+
+    it('should be named by its visible text, with no tooltip, as a menu item for a test run', () => {
+      fixture.componentRef.setInput('role', 'menuitem');
+      fixture.detectChanges();
+
+      expect(compiled.getAttribute('aria-label'))
+        .withContext('the menu item shows "ZIP File" (WCAG 2.5.3)')
+        .toEqual('Download ZIP file');
+      expect(component.tooltip.message).toEqual('');
+    });
   });
 
   describe('DOM tests', () => {

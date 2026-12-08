@@ -42,8 +42,9 @@ interface DialogData {
   report: string | null;
   export: string | null;
   isPilot?: boolean;
-  device: Device;
-  started: string | null;
+  // Name the ZIP file if the server response does not.
+  device?: Device;
+  started?: string | null;
 }
 
 export enum DialogCloseAction {
@@ -206,7 +207,18 @@ export class DownloadZipModalComponent
     );
   }
 
-  private getZipName(data: DialogData) {
-    return `${data.device.manufacturer}_${data.device.model}_${data.device.firmware}_${data.started}`;
+  /**
+   * Names the ZIP file if the server response does not, e.g.
+   * `Delta_03-DIN-CPU_1.2.2_2023-06-22T09:20:00.123Z`. Leaves out the details
+   * it is not given: the name must never stop the download.
+   */
+  private getZipName({ device, started }: DialogData): string {
+    const details = [
+      device?.manufacturer,
+      device?.model,
+      device?.firmware,
+      started,
+    ];
+    return details.filter(Boolean).join('_') || 'report';
   }
 }
