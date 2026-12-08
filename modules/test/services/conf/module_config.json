@@ -412,9 +412,9 @@
           ]
         },
         "recommendations": [
-          "Disable UpnP and SSDP services on the device so UDP port 1900 remains closed",
-          "Block inbound and multicast UDP port 1900 traffic to prevent to prevent unauthorized UPnP automatic port mapping (NAt traversal) ans DDoS resource exhaustion",
-          "Ensure UDP port 1900 returns a closed state rather than dropping packets."
+          "Disable UPnP and SSDP services on the device so UDP port 1900 remains closed",
+          "Block inbound and multicast UDP port 1900 traffic to prevent unauthorized UPnP automatic port mapping (NAt traversal) ans DDoS resource exhaustion",
+          "Ensure UDP port 1900 returns a closed state rather than dropping packets"
         ]
       },
       {
@@ -434,12 +434,12 @@
         },
         "recommendations": [
           "Disable the unencrypted CoAP server on UDP port 5683",
-          "If CoaP functionality is required, migrate to CoAPS on UDP port 5684 secured with DTLS",
+          "If COaP functionality is required, migrate to CoAPS on UDP port 5684 secured with DTLS"
         ]
       },
       {
         "name": "security.services.ws_discovery",
-        "test_description": "Check WS-Discovery UDP port 5683 is closed",
+        "test_description": "Check WS-Discovery UDP port 3702 is closed",
         "expected_behavior": "UDP port 3702 is closed",
         "config": {
           "services": [
@@ -457,7 +457,7 @@
         },
         "recommendations": [
           "Disable WS-Discovery services on the device to prevent remote code execution and botnet exploitation",
-          "Block inbound and outbound traffic on UDP port 3702 in the device firewall3702 steps to resolve"
+          "Block inbound and outbound traffic on UDP port 3702 in the device firewall"
         ]
       }
     ]
