@@ -22,7 +22,7 @@ import {
 } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { EscapableDialogComponent } from '../../../../components/escapable-dialog/escapable-dialog.component';
-import { IResult } from '../../../../model/testrun-status';
+import { getResultDetails, IResult } from '../../../../model/testrun-status';
 
 interface DialogData {
   testResult: IResult;
@@ -38,6 +38,11 @@ interface DialogData {
 export class TestResultDialogComponent extends EscapableDialogComponent {
   override dialogRef: MatDialogRef<TestResultDialogComponent>;
   data = inject<DialogData>(MAT_DIALOG_DATA);
+
+  /** Details of the test result, or `''` when it has none to show. */
+  get details(): string {
+    return getResultDetails(this.data.testResult);
+  }
 
   constructor() {
     const dialogRef =
