@@ -25,4 +25,7 @@ Within the ```python/src``` directory, the below tests are executed.
 | security.services.vnc | Check VNC is disabled on any port | Device cannot be accessed via VNC on any port | Required |
 | security.services.tftp | Check TFTP port 69 is disabled (UDP) | There is no TFTP service running on any port | Required |
 | ntp.network.ntp_server | Check NTP port 123 is disabled and the device is not acting as an NTP server | The devices does not respond to NTP requests | Required |
+| secutiry.services.ssdp | Check SSDP/UpnP UDP port 1900 is disabled and SSDP/UPnP is not runnig on any port | UPD port 1900 is closed and no SSDP/UPnP service is running on any port | Required |
+| secutiry.services.coap | Check COAP UDP port 5683 is disabled and COAP is not runnig on any port | UPD port 5683 is closed and no COAP service is running on any port | Required |
+| secutiry.services.ws_discovery | Check WS-Discovery UDP port 3702 is disabled and WS-Discovery is not runnig on any port | UPD port 3702 is closed and no WS-Discovery service is running on any port | Required |
 | security.services.bacnet | Checks if a BACnet server is running on any port | Reports presence of BACnet server and the ports it is running on | Informational |
