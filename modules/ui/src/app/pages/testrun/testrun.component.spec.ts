@@ -928,8 +928,12 @@ describe('TestrunComponent', () => {
     describe('stopping Testrun from the "Stop Testrun?" dialog (WCAG 2.4.3, 3.2.2)', () => {
       const focusManager = new FocusManagerService();
       let sidebarActionsButton: HTMLButtonElement;
+      let windowScroll: [number, number];
 
       beforeEach(() => {
+        // Focusing the page heading scrolls it into view; other specs read the
+        // window scroll, so it is restored after each test.
+        windowScroll = [window.scrollX, window.scrollY];
         // The sidebar "+" Actions button, where focus used to jump 2 seconds
         // after Testrun was stopped.
         const sidebarMenu = document.createElement('app-side-button-menu');
@@ -952,6 +956,7 @@ describe('TestrunComponent', () => {
         component.dialog.closeAll();
         sidebarActionsButton.parentElement?.remove();
         stateServiceMock.focusFirstElementInContainer.and.stub();
+        window.scrollTo(...windowScroll);
       });
 
       /** The page heading, which names the device under test. */
