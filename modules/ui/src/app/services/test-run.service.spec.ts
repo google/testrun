@@ -606,6 +606,79 @@ describe('TestRunService', () => {
     expect(spyObj.dispatchEvent).toHaveBeenCalledWith(new MouseEvent('click'));
   }));
 
+  describe('#downloadZip file name', () => {
+    /** As the server names the ZIP file of a test run. */
+    const SERVER_FILE_NAME =
+      "attachment; filename*=utf-8''2097270283f4_2026-12-04T09%3A17%3A03.zip";
+    let link: jasmine.SpyObj<HTMLAnchorElement>;
+
+    beforeEach(() => {
+      link = jasmine.createSpyObj<HTMLAnchorElement>('a', ['dispatchEvent']);
+      spyOn(document, 'createElement').and.returnValue(link);
+    });
+
+    /** Downloads the file, which the server names in `contentDisposition`. */
+    function downloadZip(name: string, contentDisposition?: string): void {
+      service.downloadZip('localhost:8080/export/test', '', name);
+      httpTestingController
+        .expectOne('localhost:8080/export/test')
+        .flush(new Blob(), {
+          headers: contentDisposition
+            ? { 'Content-Disposition': contentDisposition }
+            : {},
+        });
+    }
+
+    it('should be the name it is given rather than the name from the server', () => {
+      downloadZip(
+        'router_teltonika_pilot_non-compliant_4_dec_2026_9:17',
+        SERVER_FILE_NAME
+      );
+
+      expect(link.download)
+        .withContext('colons replaced, as browsers would each their own way')
+        .toBe('router_teltonika_pilot_non-compliant_4_dec_2026_9_17.zip');
+    });
+
+    it('should be the decoded name from the server if it is given no name', () => {
+      downloadZip('', SERVER_FILE_NAME);
+
+      expect(link.download)
+        .withContext("no `utf-8''` prefix or percent-encoded colons")
+        .toBe('2097270283f4_2026-12-04T09_17_03.zip');
+    });
+
+    it('should be the quoted name from the server if it is given no name', () => {
+      downloadZip('', 'attachment; filename="2097270283f4_2026-12-04.zip"');
+
+      expect(link.download).toBe('2097270283f4_2026-12-04.zip');
+    });
+
+    it('should prefer the encoded name from the server to the plain one', () => {
+      downloadZip(
+        '',
+        `attachment; filename="report.zip"; filename*=UTF-8''r%C3%A9sum%C3%A9.zip`
+      );
+
+      expect(link.download).toBe('résumé.zip');
+    });
+
+    it('should be the plain name from the server if the encoded one is not UTF-8', () => {
+      downloadZip(
+        '',
+        `attachment; filename*=iso-8859-1''r%E9sum%E9.zip; filename="resume.zip"`
+      );
+
+      expect(link.download).toBe('resume.zip');
+    });
+
+    it('should be "report.zip" if neither the caller nor the server names it', () => {
+      downloadZip('');
+
+      expect(link.download).toBe('report.zip');
+    });
+  });
+
   describe('fetchProfilesFormat', () => {
     it('should get system status data with no changes', () => {
       const result = { ...PROFILE_FORM };

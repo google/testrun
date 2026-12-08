@@ -50,6 +50,47 @@ export const UNAVAILABLE_VERSION = {
   latest_version_url: '',
 };
 
+/**
+ * The `filename*` parameter of a `Content-Disposition` header, encoded as
+ * RFC 5987 describes: `charset'language'percent-encoded-name`.
+ */
+const ENCODED_FILE_NAME = /\bfilename\*\s*=\s*[\w-]+'[^']*'([^;\s]+)/i;
+/** The `filename` parameter of a `Content-Disposition` header. */
+const FILE_NAME = /\bfilename\s*=\s*(?:"([^"]*)"|([^;\s]+))/i;
+/** Characters that file names cannot contain on Windows, e.g. `:`. */
+const NOT_ALLOWED_IN_FILE_NAMES = /[\\/:*?"<>|]/g;
+
+/**
+ * Returns the file name that a `Content-Disposition` header gives (RFC 6266),
+ * e.g. `2097270283f4_2026-12-04T09:17:03.zip` for
+ * `attachment; filename*=utf-8''2097270283f4_2026-12-04T09%3A17%3A03.zip`.
+ * Prefers `filename*` to `filename`, as RFC 6266 recommends.
+ */
+function getFileName(contentDisposition: string | null): string | null {
+  if (!contentDisposition) {
+    return null;
+  }
+  const encoded = ENCODED_FILE_NAME.exec(contentDisposition);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1]);
+    } catch {
+      // Not UTF-8 percent-encoding, e.g. ISO-8859-1: falls back to `filename`.
+    }
+  }
+  const plain = FILE_NAME.exec(contentDisposition);
+  return plain ? (plain[1] ?? plain[2]) : null;
+}
+
+/**
+ * Replaces the characters that file names cannot contain, e.g. the colons of
+ * a time, so that every browser saves the file under the same name: each
+ * replaces them its own way.
+ */
+function toSafeFileName(name: string): string {
+  return name.replace(NOT_ALLOWED_IN_FILE_NAMES, '_');
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -303,6 +344,13 @@ export class TestRunService {
       .pipe(map(() => true));
   }
 
+  /**
+   * Downloads the ZIP file of a test run.
+   *
+   * @param name What to name the file, without `.zip`, e.g.
+   *     `delta_03-din-cpu_1.2.2_compliant_22_jun_2023_9:20`. If it is empty,
+   *     the file is named as the server response names it, or `report.zip`.
+   */
   downloadZip(url: string, profile: string, name: string) {
     this.http
       .post(url, JSON.stringify({ profile }), {
@@ -310,9 +358,10 @@ export class TestRunService {
         observe: 'response',
       })
       .subscribe(response => {
-        const contentDisposition = response.headers.get('Content-Disposition');
-        let fileName = contentDisposition?.split(';')[1].trim().split('=')[1];
-        fileName = fileName?.replace(/"/g, '');
+        const fileName = name
+          ? `${name}.zip`
+          : getFileName(response.headers.get('Content-Disposition')) ||
+            'report.zip';
 
         const blob = new Blob([response.body as BlobPart], {
           type: 'application/zip',
@@ -321,7 +370,7 @@ export class TestRunService {
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
         link.target = '_blank';
-        link.download = fileName ?? `${name}.zip`;
+        link.download = toSafeFileName(fileName);
         link.dispatchEvent(new MouseEvent('click'));
       });
   }

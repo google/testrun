@@ -58,6 +58,8 @@ export class TestingCompleteComponent implements OnDestroy, OnInit {
         export: this.data?.export,
         isPilot: this.data?.device.test_pack === TestingType.Pilot,
         device: this.data?.device,
+        status: this.data?.status,
+        result: this.data?.result,
         started: this.data?.started,
       },
       autoFocus: 'first-tabbable',
