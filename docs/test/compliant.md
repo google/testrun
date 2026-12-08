@@ -95,9 +95,9 @@ The system performs an automated port scan using `nmap`. To achieve compliance, 
 | **5800-5803, 5900-5903**| VNC | **Prohibited** (Must be disabled) | Disable the VNC server completely. |
 | **69, 3713 (TCP/UDP)**| TFTP | **Prohibited** (Must be disabled) | Disable the unsecure TFTP server. |
 | **123 (UDP)** | NTP Server | **Prohibited** (Device must not act as a server) | Ensure the device does not respond to NTP requests; drop inbound traffic on port 123/udp. |
-| **1900 (UDP)** | SSDP/Upnp | **Prohibited** (Must be disabled) |Disable UpnP and SSDP discovery services and block UDP port 1900 to prevent unauthorized NAT traversal, DDoS/multicast flooding. |
-| **5683 (UDP)** | COAP | **Prohibited** (Must be disabled) |Disable unencrypted COAP on UPD port 5683; migrate to COAPS on UDP 5684 secured with DTLS if COAP is required. |
-| **3702 (UDP)** | WS-Discovery | **Prohibited** (Must be disabled) |Disable WS-Discovery services and block UDP port 3702 to prevent RCE and botnet exploitation. |
+| **1900 (UDP)** | SSDP/UPnP | **Prohibited** (Must be disabled) | Disable UPnP and SSDP discovery services and block UDP port 1900 to prevent unauthorized NAT traversal, DDoS/multicast flooding. |
+| **5683 (UDP)** | COAP | **Prohibited** (Must be disabled) | Disable unencrypted COAP on UDP port 5683; migrate to COAPS on UDP 5684 secured with DTLS if COAP is required. |
+| **3702 (UDP)** | WS-Discovery | **Prohibited** (Must be disabled) | Disable WS-Discovery services and block UDP port 3702 to prevent RCE and botnet exploitation. |
 | **47808 (UDP)** | BACnet Server| **Allowed** (If applicable) | Verify the BACnet service is enabled, properly initialized, and firewall exceptions allow UDP 47808. |
 
 ---

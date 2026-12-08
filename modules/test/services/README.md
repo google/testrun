@@ -12,7 +12,7 @@ Within the ```python/src``` directory, the below tests are executed.
 
 ## Tests covered
 
-| ID | Description | Expected behavior | Required result
+| ID | Description | Expected behavior | Required result |
 |---|---|---|---|
 | security.services.ftp | Check FTP port 20/21 is disabled and FTP is not running on any port | There is no FTP service running on any port | Required |
 | security.ssh.version | If the device is running an SSH server ensure it is SSHv2 | SSH server is not running or service is SSHv2 | Required |
@@ -25,7 +25,7 @@ Within the ```python/src``` directory, the below tests are executed.
 | security.services.vnc | Check VNC is disabled on any port | Device cannot be accessed via VNC on any port | Required |
 | security.services.tftp | Check TFTP port 69 is disabled (UDP) | There is no TFTP service running on any port | Required |
 | ntp.network.ntp_server | Check NTP port 123 is disabled and the device is not acting as an NTP server | The devices does not respond to NTP requests | Required |
-| secutiry.services.ssdp | Check SSDP/UpnP UDP port 1900 is disabled and SSDP/UPnP is not runnig on any port | UPD port 1900 is closed and no SSDP/UPnP service is running on any port | Required |
-| secutiry.services.coap | Check COAP UDP port 5683 is disabled and COAP is not runnig on any port | UPD port 5683 is closed and no COAP service is running on any port | Required |
-| secutiry.services.ws_discovery | Check WS-Discovery UDP port 3702 is disabled and WS-Discovery is not runnig on any port | UPD port 3702 is closed and no WS-Discovery service is running on any port | Required |
+| security.services.ssdp | Check SSDP/UPnP UDP port 1900 is disabled and SSDP/UPnP is not running on any port | UDP port 1900 is closed and no SSDP/UPnP service is running on any port | Required |
+| security.services.coap | Check CoAP UDP port 5683 is disabled and CoAP is not running on any port | UDP port 5683 is closed and no CoAP service is running on any port | Required |
+| security.services.ws_discovery | Check WS-Discovery UDP port 3702 is disabled and WS-Discovery is not running on any port | UDP port 3702 is closed and no WS-Discovery service is running on any port | Required |
 | security.services.bacnet | Checks if a BACnet server is running on any port | Reports presence of BACnet server and the ports it is running on | Informational |
