@@ -14,15 +14,20 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 @if (dataSource) {
-  <p class="table-instructions" [id]="instructionsId">
-    Select the info button on any non-compliant or error test row to view
-    detailed test results and steps to resolve.
-  </p>
+  <!-- The instructions are about the details buttons, so they only show, and
+       describe the table, once a result has one. -->
+  @let showInstructions = hasAnyResultDetails(dataSource);
+  @if (showInstructions) {
+    <p class="table-instructions" [id]="instructionsId">
+      Select the info button on any non-compliant or error test row to view
+      detailed test results and steps to resolve.
+    </p>
+  }
   <mat-table
     [dataSource]="dataSource"
     [trackBy]="trackTest"
     aria-label="Test results"
-    [attr.aria-describedby]="instructionsId">
+    [attr.aria-describedby]="showInstructions ? instructionsId : null">
     <ng-container matColumnDef="name">
       <mat-header-cell mat-header-cell *matHeaderCellDef>
         Name

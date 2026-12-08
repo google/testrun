@@ -94,7 +94,7 @@ export class DownloadReportZipComponent
 
   @HostBinding('attr.aria-label')
   get ariaLabel(): string {
-    return this.data
+    return this.isNamedAfterTestrun()
       ? `Download zip for Testrun # ${this.getTestRunId(this.data)}`
       : 'Download ZIP file';
   }
@@ -112,12 +112,20 @@ export class DownloadReportZipComponent
   }
 
   ngOnInit() {
-    if (this.data) {
+    if (this.isNamedAfterTestrun()) {
       this.tooltip.message = `Download zip for Testrun # ${this.getTestRunId(this.data)}`;
     }
   }
 
   constructor() {
     super();
+  }
+
+  /**
+   * As an icon-only button, e.g. in a Reports row, the control is named after
+   * its test run. A menu item is named by its visible text (WCAG 2.5.3).
+   */
+  private isNamedAfterTestrun(): boolean {
+    return !!this.data && this.role !== 'menuitem';
   }
 }

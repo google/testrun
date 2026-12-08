@@ -793,6 +793,76 @@ describe('DownloadZipModalComponent', () => {
     });
   });
 
+  describe('ZIP file name, if the server response does not name the file', () => {
+    beforeEach(() => {
+      // Returns the URL it is given, as TestRunService does.
+      testRunServiceMock.getReportLink.and.callFake((url: string) => url);
+      testRunServiceMock.downloadZip.calls.reset();
+    });
+
+    afterEach(() => {
+      testRunServiceMock.getReportLink.and.stub();
+      // Other specs expect no download action to replay on init.
+      actionBehaviorSubject$.next({ action: DialogCloseAction.Close });
+    });
+
+    /** Opens the dialog with the given test run details, then chooses Download. */
+    function download(testrunDetails: object): void {
+      // Other specs leave download or redirect actions in the shared subject,
+      // which the component replays on init.
+      actionBehaviorSubject$.next({ action: DialogCloseAction.Close });
+      TestBed.overrideProvider(MAT_DIALOG_DATA, {
+        useValue: {
+          profiles: [],
+          report: 'localhost:8080',
+          export: 'localhost:8080',
+          ...testrunDetails,
+        },
+      });
+      TestBed.compileComponents();
+      fixture = TestBed.createComponent(DownloadZipModalComponent);
+      fixture.detectChanges();
+
+      const result = { action: DialogCloseAction.Download, profile: '' };
+      actionBehaviorSubject$.next(result);
+    }
+
+    it('should be made of the device and the start of the test run', () => {
+      download({
+        device: MOCK_PROGRESS_DATA_COMPLIANT.device,
+        started: MOCK_PROGRESS_DATA_COMPLIANT.started,
+      });
+
+      expect(testRunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
+        'localhost:8080',
+        '',
+        'Delta_03-DIN-CPU_1.2.2_2023-06-22T09:20:00.123Z'
+      );
+    });
+
+    it('should leave out the details the dialog does not have', () => {
+      // The device has no firmware.
+      download({ device, started: '2026-02-02 17:24:52' });
+
+      expect(testRunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
+        'localhost:8080',
+        '',
+        'Delta_O3-DIN-CPU_2026-02-02 17:24:52'
+      );
+    });
+
+    it('should not stop the download without the device and the start of the test run', () => {
+      // As the Testing page opened the dialog before it passed the test run.
+      download({ device: undefined, started: undefined });
+
+      expect(testRunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
+        'localhost:8080',
+        '',
+        'report'
+      );
+    });
+  });
+
   describe('when testing is complete', () => {
     let compiled: HTMLElement;
 

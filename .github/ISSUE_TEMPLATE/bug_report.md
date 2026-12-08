@@ -25,7 +25,7 @@ If applicable, provide a log from https://gist.github.com/
 
 **Environment (please provide the following information about your setup):**
  - OS: [e.g. Ubuntu]
- - Version [e.g. 22.04]
+ - Version [e.g. 24.04 or 26.04]
  - Additional hardware (network adapters)
 
 **Additional context**
