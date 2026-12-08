@@ -433,7 +433,8 @@
           ]
         },
         "recommendations": [
-          "Disable the CoAP server"
+          "Disable the unencrypted CoAP server on UDP port 5683",
+          "If CoaP functionality is required, migrate to CoAPS on UDP port 5684 secured with DTLS",
         ]
       },
       {
