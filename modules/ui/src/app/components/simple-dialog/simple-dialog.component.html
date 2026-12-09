@@ -25,8 +25,8 @@ limitations under the License.
   {{ data.content }}
 </p>
 
-@if (!data.isPersistent) {
-  <mat-dialog-actions align="end" class="simple-dialog-actions">
+<mat-dialog-actions align="end" class="simple-dialog-actions">
+  @if (!data.isPersistent) {
     <button
       cdkFocusInitial
       aria-label="Cancel"
@@ -37,13 +37,13 @@ limitations under the License.
       type="button">
       Cancel
     </button>
-    <button
-      (click)="confirm()"
-      class="confirm-button"
-      color="primary"
-      mat-button
-      type="button">
-      {{ data.confirmName ? data.confirmName : 'Confirm' }}
-    </button>
-  </mat-dialog-actions>
-}
+  }
+  <button
+    (click)="confirm()"
+    class="confirm-button"
+    color="primary"
+    mat-button
+    type="button">
+    {{ data.confirmName ? data.confirmName : 'Confirm' }}
+  </button>
+</mat-dialog-actions>

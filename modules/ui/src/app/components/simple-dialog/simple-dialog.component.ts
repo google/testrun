@@ -36,6 +36,10 @@ interface DialogData {
    */
   contentId?: string;
   confirmName?: string;
+  /**
+   * Ignores Escape and offers only the confirm action, e.g. "Reload", which
+   * keeps a keyboard-operable way out of the dialog.
+   */
   isPersistent?: boolean;
 }
 
