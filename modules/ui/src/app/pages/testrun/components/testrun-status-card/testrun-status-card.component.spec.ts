@@ -18,23 +18,42 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TestrunStatusCardComponent } from './testrun-status-card.component';
 import {
   ResultOfTestrun,
+  StatusOfTestResult,
   StatusOfTestrun,
   TestrunStatus,
+  TestsData,
 } from '../../../../model/testrun-status';
 import {
   MOCK_PROGRESS_DATA_CANCELLED,
+  MOCK_PROGRESS_DATA_CANCELLING,
   MOCK_PROGRESS_DATA_COMPLIANT,
   MOCK_PROGRESS_DATA_IN_PROGRESS,
   MOCK_PROGRESS_DATA_MONITORING,
   MOCK_PROGRESS_DATA_PROCEED,
+  MOCK_PROGRESS_DATA_STARTING,
+  MOCK_PROGRESS_DATA_VALIDATING,
   MOCK_PROGRESS_DATA_WAITING_FOR_DEVICE,
   MOCK_PROGRESS_DATA_WITH_ERROR,
+  TEST_DATA,
+  TEST_DATA_RESULT,
 } from '../../../../mocks/testrun.mock';
 import { MonitoringTimerService } from '../../../../services/monitoring-timer.service';
 
 describe('ProgressStatusCardComponent', () => {
   let component: TestrunStatusCardComponent;
   let fixture: ComponentFixture<TestrunStatusCardComponent>;
+
+  /** The tests payload Testrun sends until the tests are loaded. */
+  const testsNotLoaded: TestsData = { total: 0, results: [] };
+
+  /** The tests payload Testrun sends once loaded, before any test has run. */
+  const testsJustLoaded: TestsData = {
+    total: TEST_DATA_RESULT.length,
+    results: TEST_DATA_RESULT.map(test => ({
+      ...test,
+      result: StatusOfTestResult.NotStarted,
+    })),
+  };
 
   describe('Class tests', () => {
     beforeEach(() => {
@@ -185,6 +204,63 @@ describe('ProgressStatusCardComponent', () => {
       });
     });
 
+    describe('#hasTestsResult', () => {
+      // These mocks carry tests data, so only the status hides the counts.
+      const preExecutionStatuses = [
+        MOCK_PROGRESS_DATA_STARTING,
+        MOCK_PROGRESS_DATA_VALIDATING,
+        MOCK_PROGRESS_DATA_WAITING_FOR_DEVICE,
+        MOCK_PROGRESS_DATA_MONITORING,
+      ];
+
+      const statusesWithLoadedTests = [
+        MOCK_PROGRESS_DATA_IN_PROGRESS,
+        MOCK_PROGRESS_DATA_CANCELLING,
+        MOCK_PROGRESS_DATA_CANCELLED,
+        MOCK_PROGRESS_DATA_COMPLIANT,
+      ];
+
+      preExecutionStatuses.forEach(testCase => {
+        it(`should return false if status "${testCase.status}"`, () => {
+          const result = component.hasTestsResult(testCase);
+
+          expect(result).toBeFalse();
+        });
+      });
+
+      statusesWithLoadedTests.forEach(testCase => {
+        it(`should return true if status "${testCase.status}" and tests are loaded`, () => {
+          const result = component.hasTestsResult(testCase);
+
+          expect(result).toBeTrue();
+        });
+      });
+
+      it('should return false if status "In Progress" and tests are not loaded yet', () => {
+        const result = component.hasTestsResult({
+          ...MOCK_PROGRESS_DATA_IN_PROGRESS,
+          tests: testsNotLoaded,
+        });
+
+        expect(result).toBeFalse();
+      });
+
+      it('should return false if status "Cancelled" before tests are loaded', () => {
+        const result = component.hasTestsResult({
+          ...MOCK_PROGRESS_DATA_CANCELLED,
+          tests: testsNotLoaded,
+        });
+
+        expect(result).toBeFalse();
+      });
+
+      it('should return false if no data', () => {
+        const result = component.hasTestsResult({} as TestrunStatus);
+
+        expect(result).toBeFalse();
+      });
+    });
+
     describe('#getTestStatusText should return status text as', () => {
       it('"Status" if not finished', () => {
         const expectedText = 'Status';
@@ -274,6 +350,34 @@ describe('ProgressStatusCardComponent', () => {
       component = fixture.componentInstance;
     });
 
+    /**
+     * Expects the Status card to span the progress card, lined up with the
+     * status area (spinner, timer) below it, within the host at `width`.
+     */
+    function expectStatusCardToSpanProgressCard(width: string): void {
+      compiled.style.width = width;
+      fixture.detectChanges();
+
+      const hostRect = compiled.getBoundingClientRect();
+      const cardRect = (
+        compiled.querySelector('.progress-card') as HTMLElement
+      ).getBoundingClientRect();
+      const statusCardRect = (
+        compiled.querySelector('.progress-card-info-status') as HTMLElement
+      ).getBoundingClientRect();
+      const statusAreaRect = (
+        compiled.querySelector('.progress-card-status') as HTMLElement
+      ).getBoundingClientRect();
+
+      expect(cardRect.left).toBeGreaterThanOrEqual(hostRect.left);
+      expect(cardRect.right).toBeLessThanOrEqual(hostRect.right);
+      expect(statusCardRect.left).toBeCloseTo(cardRect.left, 0);
+      expect(statusCardRect.right).toBeCloseTo(cardRect.right, 0);
+      expect(statusAreaRect.left).toBeCloseTo(cardRect.left, 0);
+      expect(statusAreaRect.right).toBeCloseTo(cardRect.right, 0);
+      expect(statusCardRect.bottom).toBeLessThanOrEqual(statusAreaRect.top);
+    }
+
     describe('with not systemStatus$ data', () => {
       beforeEach(() => {
         (component.systemStatus as unknown) = null;
@@ -319,6 +423,30 @@ describe('ProgressStatusCardComponent', () => {
         expect(progressCardStatusText).not.toBeNull();
         expect(progressCardStatusText?.textContent).toEqual('Cancelled');
       });
+
+      it('should have "Tests executed" card with the executed tests count', () => {
+        const testsCardText = compiled.querySelector(
+          '.progress-card-info-tests .progress-card-info-text > span'
+        );
+
+        expect(testsCardText?.textContent).toEqual('2/26');
+      });
+    });
+
+    describe('with available systemStatus$ data, as Cancelled before any test ran', () => {
+      beforeEach(() => {
+        component.systemStatus = {
+          ...MOCK_PROGRESS_DATA_CANCELLED,
+          tests: testsNotLoaded,
+        };
+        fixture.detectChanges();
+      });
+
+      it('should not have "Tests executed" card', () => {
+        const testsCardEl = compiled.querySelector('.progress-card-info-tests');
+
+        expect(testsCardEl).toBeNull();
+      });
     });
 
     describe('with available systemStatus$ data, as "In Progress"', () => {
@@ -354,6 +482,73 @@ describe('ProgressStatusCardComponent', () => {
 
         expect(progressCardStatusText).not.toBeNull();
         expect(progressCardStatusText?.textContent).toEqual('In Progress');
+      });
+
+      it('should have "Tests executed" card with the executed tests count', () => {
+        const testsCardTitle = compiled.querySelector(
+          '.progress-card-info-tests .progress-card-info-title'
+        );
+        const testsCardText = compiled.querySelector(
+          '.progress-card-info-tests .progress-card-info-text > span'
+        );
+
+        expect(testsCardTitle?.textContent).toEqual('Tests executed');
+        expect(testsCardText?.textContent).toEqual('2/26');
+      });
+    });
+
+    describe('with available systemStatus$ data, as "In Progress" before tests are loaded', () => {
+      beforeEach(() => {
+        component.systemStatus = {
+          ...MOCK_PROGRESS_DATA_IN_PROGRESS,
+          tests: testsNotLoaded,
+        };
+        fixture.detectChanges();
+      });
+
+      it('should not have "Tests executed" card', () => {
+        const testsCardEl = compiled.querySelector('.progress-card-info-tests');
+
+        expect(testsCardEl).toBeNull();
+      });
+
+      it('should have progress bar element', () => {
+        const progressBarEl = compiled.querySelector('.progress-bar');
+
+        expect(progressBarEl).not.toBeNull();
+      });
+    });
+
+    describe('with available systemStatus$ data, as "In Progress" once tests are loaded', () => {
+      beforeEach(() => {
+        component.systemStatus = {
+          ...MOCK_PROGRESS_DATA_IN_PROGRESS,
+          tests: testsJustLoaded,
+        };
+        fixture.detectChanges();
+      });
+
+      it('should have "Tests executed" card with no tests executed yet', () => {
+        const testsCardText = compiled.querySelector(
+          '.progress-card-info-tests .progress-card-info-text > span'
+        );
+
+        expect(testsCardText?.textContent).toEqual('0/3');
+      });
+    });
+
+    describe('with available systemStatus$ data, as Compliant', () => {
+      beforeEach(() => {
+        component.systemStatus = MOCK_PROGRESS_DATA_COMPLIANT;
+        fixture.detectChanges();
+      });
+
+      it('should have "Tests executed" card with the executed tests count', () => {
+        const testsCardText = compiled.querySelector(
+          '.progress-card-info-tests .progress-card-info-text > span'
+        );
+
+        expect(testsCardText?.textContent).toEqual('2/26');
       });
     });
 
@@ -414,6 +609,35 @@ describe('ProgressStatusCardComponent', () => {
           'Waiting for Device'
         );
       });
+
+      it('should not have "Tests executed" card', () => {
+        const testsCardEl = compiled.querySelector('.progress-card-info-tests');
+
+        expect(testsCardEl).toBeNull();
+      });
+
+      ['1280px', '435px'].forEach(width => {
+        it(`should align the status card with the spinner below it at ${width} width`, () => {
+          expectStatusCardToSpanProgressCard(width);
+        });
+      });
+    });
+
+    describe('with available systemStatus$ data, as Starting or Validating Network', () => {
+      [MOCK_PROGRESS_DATA_STARTING, MOCK_PROGRESS_DATA_VALIDATING].forEach(
+        systemStatus => {
+          it(`should not have "Tests executed" card if status "${systemStatus.status}"`, () => {
+            component.systemStatus = systemStatus;
+            fixture.detectChanges();
+
+            const testsCardEl = compiled.querySelector(
+              '.progress-card-info-tests'
+            );
+
+            expect(testsCardEl).toBeNull();
+          });
+        }
+      );
     });
 
     describe('with available systemStatus$ data, as Monitoring', () => {
@@ -457,6 +681,18 @@ describe('ProgressStatusCardComponent', () => {
         expect(progressCardStatusText?.textContent).toEqual('Monitoring');
       });
 
+      it('should not have "Tests executed" card', () => {
+        const testsCardEl = compiled.querySelector('.progress-card-info-tests');
+
+        expect(testsCardEl).toBeNull();
+      });
+
+      ['1280px', '435px'].forEach(width => {
+        it(`should align the status card with the timer below it at ${width} width`, () => {
+          expectStatusCardToSpanProgressCard(width);
+        });
+      });
+
       it('should render the countdown timer component during Monitoring', () => {
         const timerEl = compiled.querySelector('app-timer');
 
@@ -491,8 +727,20 @@ describe('ProgressStatusCardComponent', () => {
 
     describe('with available systemStatus$ data, as "Proceed"', () => {
       beforeEach(() => {
-        component.systemStatus = MOCK_PROGRESS_DATA_PROCEED;
+        // The tests payload Testrun sends, so the "Tests executed" card shows.
+        component.systemStatus = {
+          ...MOCK_PROGRESS_DATA_PROCEED,
+          tests: TEST_DATA,
+        };
         fixture.detectChanges();
+      });
+
+      it('should have "Tests executed" card with the executed tests count', () => {
+        const testsCardText = compiled.querySelector(
+          '.progress-card-info-tests .progress-card-info-text > span'
+        );
+
+        expect(testsCardText?.textContent).toEqual('2/26');
       });
 
       it('should have status', () => {
