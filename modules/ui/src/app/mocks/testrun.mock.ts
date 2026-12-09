@@ -81,6 +81,80 @@ export const TEST_DATA_RESULT_WITH_ERROR: IResult[] = [
   },
 ];
 
+/**
+ * Error results without details to show, one per shape of missing details.
+ * The API sends the first one, an empty list, for every test of a module that
+ * ended without results, e.g. when the services module crashed.
+ */
+export const TEST_DATA_RESULT_WITH_EMPTY_ERROR_DETAILS: IResult[] = [
+  {
+    name: 'security.services.ftp',
+    description:
+      'Check FTP port 20/21 is disabled and FTP is not running on any port',
+    result: 'Error',
+    details: [],
+    required_result: RequiredResult.Required,
+  },
+  {
+    name: 'security.ssh.version',
+    description: 'If the device is running a SSH server ensure it is SSHv2',
+    result: 'Error',
+    details: '',
+    required_result: RequiredResult.Required,
+  },
+  {
+    name: 'security.services.telnet',
+    description:
+      'Check TELNET port 23 is disabled and TELNET is not running on any port',
+    result: 'Error',
+    details: '   ',
+    required_result: RequiredResult.Required,
+  },
+  {
+    name: 'security.services.smtp',
+    description:
+      'Check SMTP ports 25, 465 and 587 are not enabled and SMTP is not running on any port.',
+    result: 'Error',
+    details: null,
+    required_result: RequiredResult.Required,
+  },
+  {
+    name: 'security.services.http',
+    description: 'Check that there is no HTTP server running on any port',
+    result: 'Error',
+    required_result: RequiredResult.Required,
+  },
+  {
+    name: 'security.services.pop',
+    description:
+      'Check POP ports 109 and 110 are disabled and POP is not running on any port',
+    result: 'Error',
+    details: ['', '  '],
+    required_result: RequiredResult.Required,
+  },
+];
+
+/** Error results with details to show in the test result dialog. */
+export const TEST_DATA_RESULT_WITH_ERROR_DETAILS: IResult[] = [
+  {
+    name: 'ntp.network.ntp_support',
+    description: 'An error occurred whilst running this test',
+    result: 'Error',
+    details: 'NTP server capture file not found',
+    required_result: RequiredResult.Required,
+  },
+  {
+    name: 'connection.dhcp_disconnect',
+    description: 'An error occurred whilst running this test',
+    result: 'Error',
+    details: [
+      'Device interface could not be resolved',
+      'Switch did not respond to the interface status request',
+    ],
+    required_result: RequiredResult.Required,
+  },
+];
+
 export const EMPTY_RESULT = new Array(100)
   .fill(null)
   .map(() => ({}) as IResult);

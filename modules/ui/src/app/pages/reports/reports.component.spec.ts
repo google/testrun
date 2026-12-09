@@ -96,7 +96,11 @@ describe('ReportsComponent', () => {
     });
   };
   beforeEach(() => {
-    mockService = jasmine.createSpyObj(['getResultClass', 'getReportLink']);
+    mockService = jasmine.createSpyObj([
+      'getResultClass',
+      'getReportLink',
+      'downloadZip',
+    ]);
     mockReportsStore = jasmine.createSpyObj('ReportsStore', [
       'deleteReport',
       'setSelectedRow',
@@ -1102,6 +1106,36 @@ describe('ReportsComponent', () => {
         const link = compiled.querySelector('app-download-report-zip');
 
         expect(link).toBeTruthy();
+      });
+
+      it('should download the ZIP file of a report under the name of its PDF report', async () => {
+        mockService.getReportLink.and.callFake(url => url);
+        const actions = compiled.querySelector(
+          'td.mat-column-report'
+        ) as HTMLElement;
+        const pdfReportLink = actions.querySelector(
+          'a.download-report-link'
+        ) as HTMLAnchorElement;
+
+        (
+          actions.querySelector('app-download-report-zip') as HTMLElement
+        ).click();
+        await fixture.whenStable();
+        (
+          document.querySelector(
+            'app-download-zip-modal .download-button'
+          ) as HTMLButtonElement
+        ).click();
+        await fixture.whenStable();
+
+        expect(mockService.downloadZip).toHaveBeenCalledOnceWith(
+          '/export/123',
+          '',
+          'delta_03-din-src_1.2.2_compliant_23_jun_2023_10:11'
+        );
+        expect(pdfReportLink.download).toBe(
+          'delta_03-din-src_1.2.2_compliant_23_jun_2023_10:11'
+        );
       });
 
       it('should have search component', () => {

@@ -19,8 +19,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TestResultDialogComponent } from './test-result-dialog.component';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
-import { TEST_DATA_RESULT_WITH_RECOMMENDATIONS } from '../../../../mocks/testrun.mock';
 import {
+  TEST_DATA_RESULT_WITH_EMPTY_ERROR_DETAILS,
+  TEST_DATA_RESULT_WITH_ERROR_DETAILS,
+  TEST_DATA_RESULT_WITH_RECOMMENDATIONS,
+} from '../../../../mocks/testrun.mock';
+import {
+  IResult,
   RequiredResult,
   StatusOfTestResult,
 } from '../../../../model/testrun-status';
@@ -120,6 +125,69 @@ describe('TestResultDialogComponent', () => {
       expect(compiled.querySelector('.info-details')?.textContent?.trim()).toBe(
         'NTP server capture file not found'
       );
+    });
+  });
+
+  describe('details', () => {
+    function showTestResult(testResult: IResult): void {
+      component.data = { testResult };
+      fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+      fixture.detectChanges();
+    }
+
+    const getDetailsSection = (): HTMLElement | null =>
+      compiled.querySelector('.details-info');
+
+    it('should show no "Details" section for an error result without details', () => {
+      TEST_DATA_RESULT_WITH_EMPTY_ERROR_DETAILS.forEach(testResult => {
+        showTestResult(testResult);
+
+        expect(getDetailsSection()).withContext(testResult.name).toBeNull();
+        expect(compiled.textContent)
+          .withContext(testResult.name)
+          .not.toContain('Details');
+      });
+    });
+
+    it('should show the details of an error result under their label', () => {
+      showTestResult(TEST_DATA_RESULT_WITH_ERROR_DETAILS[0]);
+
+      expect(
+        getDetailsSection()?.querySelector('.info-label')?.textContent
+      ).toBe('Details');
+      expect(compiled.querySelector('.info-details')?.textContent).toBe(
+        'NTP server capture file not found'
+      );
+    });
+
+    it('should show the details without surrounding whitespace', () => {
+      showTestResult({
+        ...TEST_DATA_RESULT_WITH_ERROR_DETAILS[0],
+        details: '\n  NTP server capture file not found  ',
+      });
+
+      expect(compiled.querySelector('.info-details')?.textContent).toBe(
+        'NTP server capture file not found'
+      );
+    });
+
+    it('should show a list of details joined as in the report', () => {
+      showTestResult(TEST_DATA_RESULT_WITH_ERROR_DETAILS[1]);
+
+      expect(compiled.querySelector('.info-details')?.textContent).toBe(
+        'Device interface could not be resolved; Switch did not respond to the interface status request'
+      );
+    });
+
+    it('should show the steps to resolve without an empty "Details" section', () => {
+      // The API sends an empty list for a result without details.
+      showTestResult({
+        ...TEST_DATA_RESULT_WITH_RECOMMENDATIONS[0],
+        details: [],
+      });
+
+      expect(compiled.querySelectorAll('.info-steps-list li').length).toBe(2);
+      expect(getDetailsSection()).toBeNull();
     });
   });
 });

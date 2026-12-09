@@ -27,6 +27,7 @@ import { Component } from '@angular/core';
 import { MOCK_PROGRESS_DATA_COMPLIANT } from '../../mocks/testrun.mock';
 import { PROFILE_MOCK } from '../../mocks/profile.mock';
 import { DeviceStatus } from '../../model/device';
+import { ResultOfTestrun, StatusOfTestrun } from '../../model/testrun-status';
 
 describe('DownloadReportZipComponent', () => {
   let component: DownloadReportZipComponent;
@@ -77,6 +78,8 @@ describe('DownloadReportZipComponent', () => {
               mac_addr: '01:02:03:04:05:06',
               firmware: '1.2.2',
             },
+            status: StatusOfTestrun.Complete,
+            result: ResultOfTestrun.Compliant,
             started: '2023-06-22T09:20:00.123Z',
           },
           autoFocus: true,

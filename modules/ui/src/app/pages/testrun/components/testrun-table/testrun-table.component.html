@@ -42,9 +42,9 @@ limitations under the License.
       </mat-header-cell>
       <mat-cell mat-cell *matCellDef="let element" class="cell-addition-info">
         <p class="item-cell">{{ element.description }}</p>
-        @if (element.details) {
+        @if (getDetails(element); as details) {
           <p class="details-info">
-            {{ element.details }}
+            {{ details }}
           </p>
         }
       </mat-cell>
