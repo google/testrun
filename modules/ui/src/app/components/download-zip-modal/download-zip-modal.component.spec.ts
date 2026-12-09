@@ -31,7 +31,11 @@ import { BehaviorSubject } from 'rxjs/internal/BehaviorSubject';
 import { RouterTestingModule } from '@angular/router/testing';
 import { ApplicationRef, Component, NgZone } from '@angular/core';
 import { device } from '../../mocks/device.mock';
-import { MOCK_PROGRESS_DATA_COMPLIANT } from '../../mocks/testrun.mock';
+import {
+  MOCK_PROGRESS_DATA_CANCELLED,
+  MOCK_PROGRESS_DATA_COMPLIANT,
+} from '../../mocks/testrun.mock';
+import { ResultOfTestrun, StatusOfTestrun } from '../../model/testrun-status';
 import {
   HashLocationStrategy,
   LocationStrategy,
@@ -793,7 +797,7 @@ describe('DownloadZipModalComponent', () => {
     });
   });
 
-  describe('ZIP file name, if the server response does not name the file', () => {
+  describe('ZIP file name', () => {
     beforeEach(() => {
       // Returns the URL it is given, as TestRunService does.
       testRunServiceMock.getReportLink.and.callFake((url: string) => url);
@@ -827,38 +831,83 @@ describe('DownloadZipModalComponent', () => {
       actionBehaviorSubject$.next(result);
     }
 
-    it('should be made of the device and the start of the test run', () => {
+    it('should be made of the device, result, and start of the test run instead of the MAC address', () => {
+      // The server names this ZIP file `2097270283f4_2026-12-04T09:17:03.zip`.
       download({
-        device: MOCK_PROGRESS_DATA_COMPLIANT.device,
-        started: MOCK_PROGRESS_DATA_COMPLIANT.started,
+        device: {
+          manufacturer: 'Router',
+          model: 'Teltonika',
+          firmware: 'pilot',
+          mac_addr: '20:97:27:02:83:f4',
+        },
+        status: StatusOfTestrun.Complete,
+        result: ResultOfTestrun.NonCompliant,
+        started: '2026-12-04 09:17:03',
       });
 
       expect(testRunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
         'localhost:8080',
         '',
-        'Delta_03-DIN-CPU_1.2.2_2023-06-22T09:20:00.123Z'
+        'router_teltonika_pilot_non-compliant_4_dec_2026_9:17'
+      );
+    });
+
+    it('should be the name of the PDF report of the test run', () => {
+      download({
+        testrunStatus: MOCK_PROGRESS_DATA_COMPLIANT,
+        isTestingComplete: true,
+        device: MOCK_PROGRESS_DATA_COMPLIANT.device,
+        status: MOCK_PROGRESS_DATA_COMPLIANT.status,
+        result: MOCK_PROGRESS_DATA_COMPLIANT.result,
+        started: MOCK_PROGRESS_DATA_COMPLIANT.started,
+      });
+      const pdfReportLink = fixture.nativeElement.querySelector(
+        'app-download-report a'
+      ) as HTMLAnchorElement;
+
+      expect(testRunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
+        'localhost:8080',
+        '',
+        'delta_03-din-cpu_1.2.2_compliant_22_jun_2023_9:20'
+      );
+      expect(pdfReportLink.download).toBe(
+        'delta_03-din-cpu_1.2.2_compliant_22_jun_2023_9:20'
+      );
+    });
+
+    it('should include the status of a test run without a result', () => {
+      download({
+        device: MOCK_PROGRESS_DATA_CANCELLED.device,
+        status: MOCK_PROGRESS_DATA_CANCELLED.status,
+        started: MOCK_PROGRESS_DATA_CANCELLED.started,
+      });
+
+      expect(testRunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
+        'localhost:8080',
+        '',
+        'delta_03-din-cpu_1.2.2_cancelled_22_jun_2023_9:20'
       );
     });
 
     it('should leave out the details the dialog does not have', () => {
-      // The device has no firmware.
+      // The device has no firmware; the test run has no status or result.
       download({ device, started: '2026-02-02 17:24:52' });
 
       expect(testRunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
         'localhost:8080',
         '',
-        'Delta_O3-DIN-CPU_2026-02-02 17:24:52'
+        'delta_o3-din-cpu_2_feb_2026_17:24'
       );
     });
 
-    it('should not stop the download without the device and the start of the test run', () => {
+    it('should leave the server response to name the file without the device', () => {
       // As the Testing page opened the dialog before it passed the test run.
       download({ device: undefined, started: undefined });
 
       expect(testRunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
         'localhost:8080',
         '',
-        'report'
+        ''
       );
     });
   });

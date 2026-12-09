@@ -461,7 +461,7 @@ describe('DownloadOptionsComponent', () => {
           .toBe(downloadButton);
       });
 
-      it('should open the ZIP dialog with the device and start of the test run', () => {
+      it('should open the ZIP dialog with the device, result, and start of the test run', () => {
         menuItems()[1].click();
         fixture.detectChanges();
 
@@ -472,6 +472,8 @@ describe('DownloadOptionsComponent', () => {
           .toEqual(
             jasmine.objectContaining({
               device: MOCK_PROGRESS_DATA_COMPLIANT.device,
+              status: MOCK_PROGRESS_DATA_COMPLIANT.status,
+              result: MOCK_PROGRESS_DATA_COMPLIANT.result,
               started: MOCK_PROGRESS_DATA_COMPLIANT.started,
               isPilot: false,
             })
@@ -498,7 +500,7 @@ describe('DownloadOptionsComponent', () => {
           .toEqual(jasmine.objectContaining({ isPilot: true }));
       });
 
-      it('should download the ZIP file, named after the device, from the ZIP dialog', async () => {
+      it('should download the ZIP file, named after the test run, from the ZIP dialog', async () => {
         testrunServiceMock.getReportLink.and.callFake(url => url);
         testrunServiceMock.downloadZip.calls.reset();
         dialogOpenSpy.and.callThrough();
@@ -515,7 +517,7 @@ describe('DownloadOptionsComponent', () => {
         expect(testrunServiceMock.downloadZip).toHaveBeenCalledOnceWith(
           '/export/123',
           '',
-          'Delta_03-DIN-CPU_1.2.2_2023-06-22T09:20:00.123Z'
+          'delta_03-din-cpu_1.2.2_compliant_22_jun_2023_9:20'
         );
       });
     });

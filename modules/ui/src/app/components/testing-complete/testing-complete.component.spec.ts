@@ -20,7 +20,11 @@ import {
 import { FocusManagerService } from '../../services/focus-manager.service';
 import { DeviceStatus, TestingType } from '../../model/device';
 import { TestRunService } from '../../services/test-run.service';
-import { TestrunStatus } from '../../model/testrun-status';
+import {
+  ResultOfTestrun,
+  StatusOfTestrun,
+  TestrunStatus,
+} from '../../model/testrun-status';
 import { PROFILE_MOCK } from '../../mocks/profile.mock';
 
 describe('TestingCompleteComponent', () => {
@@ -89,6 +93,8 @@ describe('TestingCompleteComponent', () => {
             mac_addr: '01:02:03:04:05:06',
             firmware: '1.2.2',
           },
+          status: StatusOfTestrun.Complete,
+          result: ResultOfTestrun.Compliant,
           started: '2023-06-22T09:20:00.123Z',
         },
         autoFocus: 'first-tabbable',
