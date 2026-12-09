@@ -21,6 +21,7 @@ import {
 } from '@angular/core';
 import { _IdGenerator } from '@angular/cdk/a11y';
 import {
+  getResultDetails,
   IResult,
   StatusOfTestResult,
   StatusResultClassName,
@@ -64,7 +65,7 @@ export class TestrunTableComponent {
   public readonly CalloutType = CalloutType;
   @Input() dataSource!: IResult[] | undefined;
   dialog = inject(MatDialog);
-  /** Describes the table by the visible instructions above it. */
+  /** Describes the table by the visible instructions above it, if shown. */
   readonly instructionsId = inject(_IdGenerator).getId(
     'app-testrun-table-instructions-'
   );
@@ -101,7 +102,8 @@ export class TestrunTableComponent {
   hasResultDetails(testResult: IResult): boolean {
     return (
       !!testResult.recommendations?.length ||
-      (testResult.result === StatusOfTestResult.Error && !!testResult.details)
+      (testResult.result === StatusOfTestResult.Error &&
+        !!getResultDetails(testResult))
     );
   }
 
@@ -111,6 +113,11 @@ export class TestrunTableComponent {
    */
   hasAnyResultDetails(results: readonly IResult[]): boolean {
     return results.some(result => this.hasResultDetails(result));
+  }
+
+  /** Details shown under the description, or `''` when there are none. */
+  getDetails(testResult: IResult): string {
+    return getResultDetails(testResult);
   }
 
   /** Unique accessible name, also shown as the tooltip, of a details button. */

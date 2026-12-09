@@ -30,6 +30,8 @@ import {
 import {
   TEST_DATA,
   TEST_DATA_RESULT,
+  TEST_DATA_RESULT_WITH_EMPTY_ERROR_DETAILS,
+  TEST_DATA_RESULT_WITH_ERROR_DETAILS,
   TEST_DATA_RESULT_WITH_RECOMMENDATIONS,
 } from '../../../../mocks/testrun.mock';
 import { TestRunService } from '../../../../services/test-run.service';
@@ -678,6 +680,180 @@ describe('ProgressTableComponent', () => {
           expect(style.lineHeight).toBe('32px');
           expect(style.fontWeight).toBe('500');
           expect(style.textAlign).toBe('center');
+        });
+      });
+
+      describe('error results without details', () => {
+        // The API sends an empty list of details for the results without
+        // details, e.g. for every test of a module that ended without results.
+        const NON_COMPLIANT_WITH_STEPS_ONLY: IResult = {
+          ...NON_COMPLIANT_WITH_STEPS,
+          details: [],
+        };
+        const COMPLIANT_WITHOUT_DETAILS: IResult = {
+          ...TEST_DATA_RESULT[0],
+          details: [],
+        };
+        const ERROR_RESULTS = [
+          ...TEST_DATA_RESULT_WITH_EMPTY_ERROR_DETAILS,
+          ...TEST_DATA_RESULT_WITH_ERROR_DETAILS,
+        ];
+
+        /** Opens the dialog of a result with its details button and returns the dialog. */
+        async function openDetailsDialog(name: string): Promise<HTMLElement> {
+          getDetailsButton(name)?.click();
+          await fixture.whenStable();
+          // The last one: a dialog closed just before may still be leaving.
+          const dialogs = document.querySelectorAll<HTMLElement>(
+            '.simple-dialog mat-dialog-container'
+          );
+          return dialogs[dialogs.length - 1];
+        }
+
+        beforeEach(() => {
+          fixture.componentRef.setInput('dataSource', [
+            ...ERROR_RESULTS,
+            NON_COMPLIANT_WITH_STEPS_ONLY,
+            COMPLIANT_WITHOUT_DETAILS,
+          ]);
+          fixture.detectChanges();
+        });
+
+        afterEach(() => {
+          component.dialog.closeAll();
+        });
+
+        it('should offer the details button only for results with steps to resolve or error details', () => {
+          const rowsWithButton = getRows()
+            .filter(row => row.querySelector(DETAILS_BUTTON))
+            .map(getRowName);
+
+          expect(rowsWithButton).toEqual([
+            ...TEST_DATA_RESULT_WITH_ERROR_DETAILS.map(({ name }) => name),
+            NON_COMPLIANT_WITH_STEPS_ONLY.name,
+          ]);
+        });
+
+        it('should not open a dialog when a mouse user clicks an error row without details', () => {
+          const openSpy = spyOn(component.dialog, 'open');
+
+          TEST_DATA_RESULT_WITH_EMPTY_ERROR_DETAILS.forEach(({ name }) => {
+            const row = getRow(name);
+            expect(row.classList)
+              .withContext(name)
+              .not.toContain('clickable-row');
+            (
+              row.querySelector(
+                'mat-cell.mat-column-description'
+              ) as HTMLElement
+            ).click();
+          });
+
+          expect(openSpy).not.toHaveBeenCalled();
+        });
+
+        it('should not show empty details under the description', () => {
+          [
+            ...TEST_DATA_RESULT_WITH_EMPTY_ERROR_DETAILS,
+            NON_COMPLIANT_WITH_STEPS_ONLY,
+            COMPLIANT_WITHOUT_DETAILS,
+          ].forEach(({ name }) => {
+            expect(getRow(name).querySelector('.details-info'))
+              .withContext(name)
+              .toBeNull();
+          });
+        });
+
+        it('should show the details of error results under the description', () => {
+          const [withText, withList] = TEST_DATA_RESULT_WITH_ERROR_DETAILS;
+
+          expect(
+            getRow(withText.name)
+              .querySelector('.details-info')
+              ?.textContent?.trim()
+          ).toBe('NTP server capture file not found');
+          expect(
+            getRow(withList.name)
+              .querySelector('.details-info')
+              ?.textContent?.trim()
+          ).toBe(
+            'Device interface could not be resolved; Switch did not respond to the interface status request'
+          );
+        });
+
+        it('should show the details in the dialog of every error result with a details button', async () => {
+          const namesWithButton = ERROR_RESULTS.map(({ name }) => name).filter(
+            name => getDetailsButton(name)
+          );
+          expect(namesWithButton).toEqual(
+            TEST_DATA_RESULT_WITH_ERROR_DETAILS.map(({ name }) => name)
+          );
+
+          for (const name of namesWithButton) {
+            const dialog = await openDetailsDialog(name);
+            const details = dialog.querySelector('.details-info');
+
+            expect(details?.querySelector('.info-label')?.textContent)
+              .withContext(name)
+              .toBe('Details');
+            expect(details?.querySelector('.info-details')?.textContent?.trim())
+              .withContext(name)
+              .toBeTruthy();
+
+            component.dialog.closeAll();
+            await fixture.whenStable();
+          }
+        });
+
+        it('should show the steps to resolve without an empty "Details" section', async () => {
+          const dialog = await openDetailsDialog(
+            NON_COMPLIANT_WITH_STEPS_ONLY.name
+          );
+
+          expect(dialog.querySelectorAll('.info-steps-list li').length).toBe(2);
+          expect(dialog.querySelector('.details-info')).toBeNull();
+        });
+      });
+
+      describe('without any test result to open', () => {
+        // E.g. the services module ended without results: errors without
+        // details, and results without steps to resolve.
+        const RESULTS_WITHOUT_DETAILS = [
+          ...TEST_DATA_RESULT_WITH_EMPTY_ERROR_DETAILS,
+          TEST_DATA_RESULT[0],
+        ];
+
+        beforeEach(() => {
+          fixture.componentRef.setInput('dataSource', RESULTS_WITHOUT_DETAILS);
+          fixture.detectChanges();
+        });
+
+        it('should not instruct users to select a details button that is not there', () => {
+          const table = compiled.querySelector('mat-table') as HTMLElement;
+
+          expect(compiled.querySelector(DETAILS_BUTTON)).toBeNull();
+          expect(compiled.querySelector('.table-instructions')).toBeNull();
+          expect(compiled.textContent).not.toContain('info button');
+          expect(table.hasAttribute('aria-describedby'))
+            .withContext('no description to refer to')
+            .toBeFalse();
+          expect(table.getAttribute('aria-label')).toBe('Test results');
+        });
+
+        it('should show the instructions as soon as a test result offers the details button', () => {
+          fixture.componentRef.setInput('dataSource', [
+            ...RESULTS_WITHOUT_DETAILS,
+            NON_COMPLIANT_WITH_STEPS,
+          ]);
+          fixture.detectChanges();
+
+          const table = compiled.querySelector('mat-table') as HTMLElement;
+          expect(getDetailsButton(NON_COMPLIANT_WITH_STEPS.name))
+            .withContext('details button')
+            .not.toBeNull();
+          expect(textOfIdRefs(table.getAttribute('aria-describedby'))).toBe(
+            INSTRUCTIONS
+          );
         });
       });
     });
