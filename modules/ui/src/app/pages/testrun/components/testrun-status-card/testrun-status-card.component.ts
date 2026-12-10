@@ -127,25 +127,18 @@ export class TestrunStatusCardComponent implements OnInit, OnDestroy {
     };
   }
 
-  /**
-   * Whether the "Tests executed" card has real counts to show: testing has
-   * started and its tests are loaded. Before that, e.g. while Waiting for
-   * Device or Monitoring, the card is hidden instead of showing `-/-`.
-   */
-  public hasTestsResult(data: TestrunStatus): boolean {
-    const hasStarted =
+  public getTestsResult(data: TestrunStatus): string {
+    if (
       data.status === StatusOfTestrun.InProgress ||
       data.status === StatusOfTestrun.Cancelled ||
       data.status === StatusOfTestrun.Cancelling ||
       data.status === StatusOfTestrun.Stopping ||
-      !!data.finished;
-    return hasStarted && this.areTestsLoaded(data.tests as TestsData);
-  }
-
-  public getTestsResult(data: TestrunStatus): string {
-    const testData = data.tests as TestsData;
-    if (this.areTestsLoaded(testData)) {
-      return `${this.getTestsExecuted(testData)}/${testData.total}`;
+      data.finished
+    ) {
+      const testData = data.tests as TestsData;
+      if (testData && testData.total && testData.results?.length) {
+        return `${this.getTestsExecuted(testData)}/${testData.total}`;
+      }
     }
     return '-/-';
   }
@@ -191,16 +184,6 @@ export class TestrunStatusCardComponent implements OnInit, OnDestroy {
       );
     }
     return 0;
-  }
-
-  /**
-   * Whether Testrun has loaded the tests to run. Until then, e.g. at the start
-   * of In Progress or if cancelled before testing, it sends no total or results.
-   */
-  private areTestsLoaded(
-    testData?: TestsData
-  ): testData is Required<TestsData> {
-    return !!testData?.total && !!testData.results?.length;
   }
 
   private getTestsExecuted(testData: TestsData) {
