@@ -530,21 +530,49 @@ describe('ProgressTableComponent', () => {
             required_result: RequiredResult.Required,
           },
         ];
+        // The same tests once testing has ended.
+        const COMPLETED_RESULTS: IResult[] = [
+          TEST_DATA_RESULT[0],
+          { ...RUNNING_RESULTS[1], result: StatusOfTestResult.NotDetected },
+          { ...RUNNING_RESULTS[2], result: StatusOfTestResult.Compliant },
+        ];
+        // The same tests once testing was stopped: the running test ends in
+        // an error, and the others never start.
+        const STOPPED_RESULTS: IResult[] = [
+          TEST_DATA_RESULT[0],
+          { ...RUNNING_RESULTS[1], result: StatusOfTestResult.Error },
+          RUNNING_RESULTS[2],
+        ];
+        // Results with a details button, which the instructions are about.
+        const RESULTS_WITH_DETAILS = [
+          [
+            'a non-compliant result with steps to resolve',
+            NON_COMPLIANT_WITH_STEPS,
+          ],
+          ['an error result with details', ERROR_WITH_DETAILS],
+        ] as const;
 
-        const setResults = (results: IResult[]): void => {
+        const setResults = (
+          results: readonly IResult[],
+          testsRunning: boolean
+        ): void => {
           fixture.componentRef.setInput('dataSource', results);
+          fixture.componentRef.setInput('testsRunning', testsRunning);
           fixture.detectChanges();
         };
         const getTable = (): HTMLElement =>
           compiled.querySelector('mat-table') as HTMLElement;
         const getHeaderRow = (): HTMLElement =>
           compiled.querySelector('mat-header-row') as HTMLElement;
-
-        /** Expects no instructions, and no table description pointing to them. */
-        const expectNoInstructions = (): void => {
+        const expectNoDetailsButtons = (): void => {
           expect(compiled.querySelectorAll(DETAILS_BUTTON).length)
             .withContext('details buttons')
             .toBe(0);
+        };
+
+        /** Expects no instructions, and no table description pointing to them. */
+        const expectNoInstructions = (): void => {
+          expect(compiled.querySelector('.table-instructions')).toBeNull();
           expect(
             (compiled.textContent ?? '').replace(/\s+/g, ' ')
           ).not.toContain(INSTRUCTIONS);
@@ -553,54 +581,83 @@ describe('ProgressTableComponent', () => {
             .toBeFalse();
         };
 
-        it('should not show the instructions while tests are running and no result has a details button', () => {
-          setResults(RUNNING_RESULTS);
-
-          expectNoInstructions();
-        });
-
-        it('should not show the instructions when no result has a details button', () => {
-          setResults([
-            TEST_DATA_RESULT[1], // Non-Compliant without steps to resolve
-            ERROR_WITHOUT_DETAILS,
-            COMPLIANT_WITH_DETAILS,
-          ]);
-
-          expectNoInstructions();
-        });
-
-        it('should start the table header at the top of the table without the instructions', () => {
-          setResults(RUNNING_RESULTS);
-
-          expect(getHeaderRow().getBoundingClientRect().top).toBe(
-            compiled.getBoundingClientRect().top
+        /** Expects the instructions above the table header, describing it. */
+        const expectInstructionsAboveTable = (): void => {
+          const table = getTable();
+          const instructions = getInstructions(table);
+          expect(textOfIdRefs(table.getAttribute('aria-describedby'))).toBe(
+            INSTRUCTIONS
           );
+          expect(instructions?.getBoundingClientRect().height).toBeGreaterThan(
+            1
+          );
+          expect(instructions?.getBoundingClientRect().bottom)
+            .withContext('the instructions end above the table header')
+            .toBeLessThanOrEqual(getHeaderRow().getBoundingClientRect().top);
+        };
+
+        it('should not show the instructions while tests are running and no result has a details button', () => {
+          setResults(RUNNING_RESULTS, true);
+
+          expectNoDetailsButtons();
+          expectNoInstructions();
+        });
+
+        it('should not show the instructions when testing ends without a result with a details button', () => {
+          setResults(
+            [
+              TEST_DATA_RESULT[1], // Non-Compliant without steps to resolve
+              ERROR_WITHOUT_DETAILS,
+              COMPLIANT_WITH_DETAILS,
+            ],
+            false
+          );
+
+          expectNoDetailsButtons();
+          expectNoInstructions();
+        });
+
+        RESULTS_WITH_DETAILS.forEach(([kind, result]) => {
+          it(`should not show the instructions while tests are running, even once ${kind} arrives`, () => {
+            setResults(RUNNING_RESULTS, true);
+            setResults([...RUNNING_RESULTS, result], true);
+
+            expect(getDetailsButton(result.name))
+              .withContext('the details button is offered while tests run')
+              .not.toBeNull();
+            expectNoInstructions();
+          });
+
+          it(`should show the instructions above the table once testing ends with ${kind}`, () => {
+            setResults([...RUNNING_RESULTS, result], true);
+            setResults([...COMPLETED_RESULTS, result], false);
+
+            expectInstructionsAboveTable();
+          });
+
+          it(`should show the instructions once testing stops with ${kind}, even if some tests never started`, () => {
+            setResults([...RUNNING_RESULTS, result], true);
+            setResults([...STOPPED_RESULTS, result], false);
+
+            expectInstructionsAboveTable();
+          });
         });
 
         (
           [
+            ['no result has a details button', RUNNING_RESULTS],
             [
-              'a non-compliant result with steps to resolve',
-              NON_COMPLIANT_WITH_STEPS,
+              'a result has a details button',
+              [...RUNNING_RESULTS, NON_COMPLIANT_WITH_STEPS],
             ],
-            ['an error result with details', ERROR_WITH_DETAILS],
           ] as const
-        ).forEach(([kind, result]) => {
-          it(`should show the instructions above the table once ${kind} arrives`, () => {
-            setResults(RUNNING_RESULTS);
-            setResults([...RUNNING_RESULTS, result]);
+        ).forEach(([state, results]) => {
+          it(`should start the table header at the top of the table while tests are running and ${state}`, () => {
+            setResults(results, true);
 
-            const table = getTable();
-            const instructions = getInstructions(table);
-            expect(textOfIdRefs(table.getAttribute('aria-describedby'))).toBe(
-              INSTRUCTIONS
+            expect(getHeaderRow().getBoundingClientRect().top).toBe(
+              compiled.getBoundingClientRect().top
             );
-            expect(
-              instructions?.getBoundingClientRect().height
-            ).toBeGreaterThan(1);
-            expect(instructions?.getBoundingClientRect().bottom)
-              .withContext('the instructions end above the table header')
-              .toBeLessThanOrEqual(getHeaderRow().getBoundingClientRect().top);
           });
         });
 
@@ -609,7 +666,7 @@ describe('ProgressTableComponent', () => {
             .withContext('before the new test run')
             .toBe(INSTRUCTIONS);
 
-          setResults(RUNNING_RESULTS);
+          setResults(RUNNING_RESULTS, true);
 
           expectNoInstructions();
         });
