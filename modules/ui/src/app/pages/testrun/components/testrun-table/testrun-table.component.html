@@ -15,8 +15,8 @@ limitations under the License.
 -->
 @if (dataSource) {
   <!-- The instructions are about the details buttons, so they only show, and
-       describe the table, once a result has one. -->
-  @let showInstructions = hasAnyResultDetails(dataSource);
+       describe the table, once testing has ended and a result has one. -->
+  @let showInstructions = !testsRunning && hasAnyResultDetails(dataSource);
   @if (showInstructions) {
     <p class="table-instructions" [id]="instructionsId">
       Select the info button on any non-compliant or error test row to view
