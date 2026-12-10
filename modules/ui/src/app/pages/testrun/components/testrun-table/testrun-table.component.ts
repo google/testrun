@@ -64,6 +64,11 @@ export class TestrunTableComponent {
   private readonly testRunService = inject(TestRunService);
   public readonly CalloutType = CalloutType;
   @Input() dataSource!: IResult[] | undefined;
+  /**
+   * Whether tests are still running, or stopping, so their results can still
+   * change. The instructions above the table wait until testing ends.
+   */
+  @Input() testsRunning = false;
   dialog = inject(MatDialog);
   /** Describes the table by the visible instructions above it, if shown. */
   readonly instructionsId = inject(_IdGenerator).getId(
