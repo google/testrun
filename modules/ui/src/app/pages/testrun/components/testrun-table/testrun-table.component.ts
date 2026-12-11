@@ -19,7 +19,6 @@ import {
   Input,
   inject,
 } from '@angular/core';
-import { _IdGenerator } from '@angular/cdk/a11y';
 import {
   getResultDetails,
   IResult,
@@ -64,16 +63,7 @@ export class TestrunTableComponent {
   private readonly testRunService = inject(TestRunService);
   public readonly CalloutType = CalloutType;
   @Input() dataSource!: IResult[] | undefined;
-  /**
-   * Whether tests are still running, or stopping, so their results can still
-   * change. The instructions above the table wait until testing ends.
-   */
-  @Input() testsRunning = false;
   dialog = inject(MatDialog);
-  /** Describes the table by the visible instructions above it, if shown. */
-  readonly instructionsId = inject(_IdGenerator).getId(
-    'app-testrun-table-instructions-'
-  );
 
   displayedColumns: string[] = [
     'name',
@@ -115,38 +105,6 @@ export class TestrunTableComponent {
       (isNonCompliantOrError && !!testResult.recommendations?.length) ||
       (testResult.result === StatusOfTestResult.Error &&
         !!getResultDetails(testResult))
-    );
-  }
-
-  /**
-   * Whether any result has a details button, which the instructions above the
-   * table are about.
-   */
-  hasAnyResultDetails(results: readonly IResult[]): boolean {
-    return results.some(result => this.hasResultDetails(result));
-  }
-
-  /**
-   * Whether any test row in the table is still running or has not started yet.
-   */
-  hasActiveTests(results: readonly IResult[]): boolean {
-    return results.some(
-      result =>
-        result.result === StatusOfTestResult.InProgress ||
-        result.result === StatusOfTestResult.NotStarted
-    );
-  }
-
-  /**
-   * Whether the instructions above the table should be shown: only when tests
-   * are no longer running, no rows remain In Progress / Not Started, and at
-   * least one non-compliant or error row has a details button.
-   */
-  canShowInstructions(results: readonly IResult[]): boolean {
-    return (
-      !this.testsRunning &&
-      !this.hasActiveTests(results) &&
-      this.hasAnyResultDetails(results)
     );
   }
 
