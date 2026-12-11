@@ -536,13 +536,10 @@ describe('ProgressTableComponent', () => {
           { ...RUNNING_RESULTS[1], result: StatusOfTestResult.NotDetected },
           { ...RUNNING_RESULTS[2], result: StatusOfTestResult.Compliant },
         ];
-        // The same tests once testing was stopped: the running test ends in
-        // an error, and the others never start.
-        const STOPPED_RESULTS: IResult[] = [
-          TEST_DATA_RESULT[0],
-          { ...RUNNING_RESULTS[1], result: StatusOfTestResult.Error },
-          RUNNING_RESULTS[2],
-        ];
+        const ERROR_WITH_RECOMMENDATIONS: IResult = {
+          ...ERROR_WITHOUT_DETAILS,
+          recommendations: ['Check network capture configuration'],
+        };
         // Results with a details button, which the instructions are about.
         const RESULTS_WITH_DETAILS = [
           [
@@ -550,6 +547,7 @@ describe('ProgressTableComponent', () => {
             NON_COMPLIANT_WITH_STEPS,
           ],
           ['an error result with details', ERROR_WITH_DETAILS],
+          ['an error result with steps to resolve', ERROR_WITH_RECOMMENDATIONS],
         ] as const;
 
         const setResults = (
@@ -635,11 +633,52 @@ describe('ProgressTableComponent', () => {
             expectInstructionsAboveTable();
           });
 
-          it(`should show the instructions once testing stops with ${kind}, even if some tests never started`, () => {
-            setResults([...RUNNING_RESULTS, result], true);
-            setResults([...STOPPED_RESULTS, result], false);
+          (
+            [
+              ['an in-progress row', RUNNING_RESULTS[1]],
+              ['a not-started row', RUNNING_RESULTS[2]],
+            ] as const
+          ).forEach(([rowKind, activeRow]) => {
+            it(`should not show the instructions when testsRunning is false if ${rowKind} remains alongside ${kind}`, () => {
+              setResults([...COMPLETED_RESULTS, result, activeRow], false);
 
-            expectInstructionsAboveTable();
+              expectNoInstructions();
+            });
+          });
+        });
+
+        it('should not show a details button or instructions for placeholder or unnamed rows', () => {
+          setResults(
+            [{} as IResult, { ...NON_COMPLIANT_WITH_STEPS, name: '' }],
+            false
+          );
+
+          expectNoDetailsButtons();
+          expectNoInstructions();
+        });
+
+        (
+          [
+            StatusOfTestResult.Compliant,
+            StatusOfTestResult.Info,
+            StatusOfTestResult.InProgress,
+            StatusOfTestResult.NotStarted,
+          ] as const
+        ).forEach(status => {
+          it(`should not show a details button or instructions when a "${status}" row has recommendations`, () => {
+            setResults(
+              [
+                {
+                  ...TEST_DATA_RESULT[0],
+                  result: status,
+                  recommendations: ['Unexpected recommendation'],
+                },
+              ],
+              false
+            );
+
+            expectNoDetailsButtons();
+            expectNoInstructions();
           });
         });
 

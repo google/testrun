@@ -101,12 +101,18 @@ export class TestrunTableComponent {
 
   /**
    * Whether the test result dialog has more to show for the result: steps to
-   * resolve, or the details of an error. Details of other results are already
-   * shown in full under the description.
+   * resolve on a non-compliant or error row, or the details of an error.
+   * Details of other results are already shown in full under the description.
    */
   hasResultDetails(testResult: IResult): boolean {
+    if (!testResult.name) {
+      return false;
+    }
+    const isNonCompliantOrError =
+      testResult.result === StatusOfTestResult.NonCompliant ||
+      testResult.result === StatusOfTestResult.Error;
     return (
-      !!testResult.recommendations?.length ||
+      (isNonCompliantOrError && !!testResult.recommendations?.length) ||
       (testResult.result === StatusOfTestResult.Error &&
         !!getResultDetails(testResult))
     );
@@ -114,10 +120,34 @@ export class TestrunTableComponent {
 
   /**
    * Whether any result has a details button, which the instructions above the
-   * table are about. Tests that are running or not started have none.
+   * table are about.
    */
   hasAnyResultDetails(results: readonly IResult[]): boolean {
     return results.some(result => this.hasResultDetails(result));
+  }
+
+  /**
+   * Whether any test row in the table is still running or has not started yet.
+   */
+  hasActiveTests(results: readonly IResult[]): boolean {
+    return results.some(
+      result =>
+        result.result === StatusOfTestResult.InProgress ||
+        result.result === StatusOfTestResult.NotStarted
+    );
+  }
+
+  /**
+   * Whether the instructions above the table should be shown: only when tests
+   * are no longer running, no rows remain In Progress / Not Started, and at
+   * least one non-compliant or error row has a details button.
+   */
+  canShowInstructions(results: readonly IResult[]): boolean {
+    return (
+      !this.testsRunning &&
+      !this.hasActiveTests(results) &&
+      this.hasAnyResultDetails(results)
+    );
   }
 
   /** Details shown under the description, or `''` when there are none. */

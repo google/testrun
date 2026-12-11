@@ -1309,7 +1309,6 @@ class FakeProgressStatusCardComponent {
 class FakeProgressTableComponent {
   @Input() dataSource!: IResult[] | undefined;
   @Input() testsRunning!: boolean;
-  @Input() stepsToResolveCount!: number;
 }
 
 @Component({
