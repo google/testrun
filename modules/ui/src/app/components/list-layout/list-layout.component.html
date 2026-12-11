@@ -38,12 +38,13 @@ limitations under the License.
         </mat-toolbar-row>
         <mat-toolbar-row>
           <div class="search-field">
+            <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
             <input
               #searchInput
-              aria-label="Search"
+              [attr.aria-label]="searchLabel()"
               [value]="searchText()"
               (input)="updateQuery($event)"
-              placeholder="Search" />
+              [placeholder]="searchLabel()" />
             @if (searchText().length > 2) {
               <button
                 (click)="clearSearch()"
@@ -53,16 +54,17 @@ limitations under the License.
                 aria-label="Clear search">
                 <mat-icon>close</mat-icon>
               </button>
-            } @else {
-              <mat-icon>search</mat-icon>
             }
           </div>
         </mat-toolbar-row>
       </mat-toolbar>
       <div class="entity-list-container">
-        <section class="entity-list">
+        <section
+          class="entity-list"
+          role="list"
+          [attr.aria-label]="title() + ' list'">
           @if (isOpenEntityForm() && !initialEntity()) {
-            <div class="fake-list-item">
+            <div class="fake-list-item" role="listitem">
               <mat-icon fontSet="material-symbols-outlined">edit_note</mat-icon>
               {{
                 title() === LayoutType.Device
@@ -86,13 +88,28 @@ limitations under the License.
                   }
                 "></ng-container>
             </app-list-item>
+          } @empty {
+            @if (!isOpenEntityForm() || initialEntity() || searchText()) {
+              <p class="empty-search-message" role="status" aria-live="polite">
+                {{ emptySearchMessage() }}
+              </p>
+            }
+          }
+          @if (searchText() && filtered().length > 0) {
+            <div
+              class="visually-hidden"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true">
+              {{ filterStatusMessage() }}
+            </div>
           }
         </section>
       </div>
     </mat-drawer>
     <mat-drawer-content>
       @if (content()) {
-        <section class="content">
+        <section class="content" [attr.aria-label]="title() + ' details'">
           <ng-container *ngTemplateOutlet="content()!"></ng-container>
         </section>
       }

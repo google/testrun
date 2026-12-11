@@ -44,8 +44,13 @@ import {
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatSort, MatSortModule, Sort } from '@angular/material/sort';
-import { Subject, takeUntil, timer } from 'rxjs';
-import { MatRow, MatTableModule } from '@angular/material/table';
+import { Subject, takeUntil } from 'rxjs';
+import {
+  MatRow,
+  MatTable,
+  MatTableDataSource,
+  MatTableModule,
+} from '@angular/material/table';
 import { MatDialog } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
@@ -53,6 +58,7 @@ import { tap } from 'rxjs/internal/operators/tap';
 import {
   FilterName,
   FilterTitle,
+  FilterValue,
   Filters,
   OpenFilterEvent,
 } from '../../model/filters';
@@ -167,7 +173,10 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private destroy$: Subject<boolean> = new Subject<boolean>();
   sort = viewChild(MatSort);
   paginator = viewChild(MatPaginator);
+  table = viewChild(MatTable);
   historyContent = viewChild<ElementRef<HTMLElement>>('historyContent');
+  reportsHeading = viewChild<ElementRef<HTMLElement>>('reportsHeading');
+  search = viewChild(SearchComponent);
   viewModel$ = this.store.viewModel$;
   private resizeObserver?: ResizeObserver;
 
@@ -449,7 +458,10 @@ export class ReportsComponent implements OnInit, OnDestroy {
     this.store.setFilterOpened(true);
     this.store.setActiveFiler(filter);
     const dialogRef = this.dialog.open(FilterDialogComponent, {
-      ariaLabel: 'Filters',
+      // Named by its `mat-dialog-title`, e.g. "Select dates", which an
+      // `ariaLabel` would override. Exposes the page behind as inert;
+      // `mat-select` keeps its options reachable via the dialog's `aria-owns`.
+      ariaModal: true,
       data: {
         filter,
         title,
@@ -460,6 +472,8 @@ export class ReportsComponent implements OnInit, OnDestroy {
       autoFocus: true,
       hasBackdrop: true,
       disableClose: true,
+      // Scrolls the dialog when it is taller than the viewport, e.g. at 400%.
+      maxHeight: '100vh',
       panelClass: 'filter-form-dialog',
     });
 
@@ -507,8 +521,48 @@ export class ReportsComponent implements OnInit, OnDestroy {
               filteredData.assessmentType
             );
           }
+          this.announceFilterApplied(filter, filteredData);
         }
       });
+  }
+
+  /**
+   * Announces a filter applied with "Ok" by the chip that shows it, e.g.
+   * "Filter applied: Kernel: 6.8", as removing a chip announces "Filter
+   * removed: …" (WCAG 4.1.3).
+   */
+  private announceFilterApplied(filter: string, filteredData: Filters): void {
+    const value: FilterValue =
+      filter === FilterName.Started
+        ? filteredData.dateRange
+        : filteredData[filter as keyof Filters];
+    const search = this.search();
+    if (!search || search.isValueEmpty(value)) {
+      return;
+    }
+    this.announceFilterChange(
+      `Filter applied: ${search.getFilterChipLabel(filter, value)}`
+    );
+  }
+
+  /**
+   * Announces a filter change with the number of reports that match now, as
+   * the table shows them, e.g. "Filter removed: Kernel: 6.8. Showing 3
+   * reports" (WCAG 4.1.3). One message, since `LiveAnnouncer` drops a message
+   * when another follows within 100ms.
+   */
+  announceFilterChange(change: string): void {
+    // The store filters the reports at once, before the table renders them.
+    const dataSource = this.table()?.dataSource;
+    const count =
+      dataSource instanceof MatTableDataSource
+        ? dataSource.filteredData.length
+        : 0;
+    const result =
+      count === 0
+        ? 'No reports match the search criteria'
+        : `Showing ${count} ${count === 1 ? 'report' : 'reports'}`;
+    this.liveAnnouncer.announce(`${change}. ${result}`, 'polite');
   }
 
   filterCleared(filters: Filters) {
@@ -532,31 +586,30 @@ export class ReportsComponent implements OnInit, OnDestroy {
     return item.started;
   }
 
+  /**
+   * Moves focus off the row of the report being deleted, before the row is
+   * removed: to the next report's link, else the previous report's, else the
+   * "Reports" heading. Focus stays on the Reports page instead of dropping to
+   * `<body>` or jumping to the sidebar (WCAG 2.4.3).
+   */
   focusNextButton() {
-    // Try to focus next interactive element, if exists
-    const next = (window.document.querySelector(
-      '.report-selected + tr + tr a'
-    ) ||
-      window.document.querySelector(
-        '.report-selected + tr a'
-      )) as HTMLButtonElement;
-    if (next) {
-      timer(50).subscribe(() => {
-        next.focus();
-      });
-    } else {
-      // If next interactive element doest not exist, add menu reports button should be focused
-      const menuButton = window.document.querySelector(
-        '.app-sidebar-button-reports'
-      ) as HTMLButtonElement;
-      timer(50).subscribe(() => {
-        menuButton?.focus();
-      });
-    }
+    const row =
+      this.historyContent()?.nativeElement.querySelector('.report-selected');
+    // Each report row is followed by its metadata detail row.
+    const next =
+      row?.nextElementSibling?.nextElementSibling?.querySelector('a');
+    const previous =
+      row?.previousElementSibling?.previousElementSibling?.querySelector('a');
+    (next ?? previous ?? this.reportsHeading()?.nativeElement)?.focus();
   }
 
   removeReport(data: TestrunReport) {
-    this.store.deleteReport(data.delete);
-    this.focusNextButton();
+    this.store.deleteReport({
+      url: data.delete,
+      onDelete: () => {
+        this.focusNextButton();
+        this.liveAnnouncer.announce('Report deleted', 'polite');
+      },
+    });
   }
 }

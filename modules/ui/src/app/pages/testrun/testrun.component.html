@@ -26,6 +26,7 @@ limitations under the License.
         <div class="toolbar-col-left">
           <div class="toolbar-row top">
             <h2
+              #progressTitle
               class="title progress-title"
               tabindex="-1"
               [matTooltip]="getTestRunName(data)">
@@ -34,17 +35,19 @@ limitations under the License.
             @if (data.tags?.length) {
               <span class="toolbar-tag-container">
                 @for (tag of data.tags; track tag) {
-                  <span
-                    tabindex="0"
-                    class="toolbar-tag"
-                    [attr.aria-label]="tag"
-                    [matTooltip]="
-                      tag === 'VSA'
-                        ? 'Device qualification requires Vendor Security Assessment'
-                        : tag
-                    "
-                    >{{ tag }}</span
-                  >
+                  @if (tag === 'VSA') {
+                    <!-- In the Tab order to show its tooltip, so it needs a role. -->
+                    <span
+                      tabindex="0"
+                      role="note"
+                      class="toolbar-tag"
+                      matTooltip="Device qualification requires Vendor Security Assessment"
+                      >{{ tag }}</span
+                    >
+                  } @else {
+                    <!-- No tooltip or tab stop: a tooltip would repeat the tag. -->
+                    <span class="toolbar-tag">{{ tag }}</span>
+                  }
                 }
               </span>
             }
@@ -69,7 +72,7 @@ limitations under the License.
         <button
           (click)="openStopTestrunDialog()"
           class="stop-button"
-          aria-label="Stop testrun"
+          aria-haspopup="dialog"
           mat-flat-button>
           <mat-icon fontSet="material-symbols-outlined" class="filled">
             cancel
@@ -92,13 +95,14 @@ limitations under the License.
     <div class="progress-content-empty">
       <div class="empty-content">
         <p class="empty-content-heading">Start device testing</p>
-        <p class="empty-content-info">
+        <p class="empty-content-info" [id]="startTestingInstructionsId">
           Click the button below to configure your testing task
         </p>
         <ng-container
           *ngTemplateOutlet="
             startNewTestrunButton;
             context: {
+              hasConnectionSettings: vm.hasConnectionSettings,
               hasDevices: vm.hasDevices,
               isAllDevicesOutdated: vm.isAllDevicesOutdated,
             }
@@ -108,14 +112,18 @@ limitations under the License.
   </ng-template>
   <ng-template
     #startNewTestrunButton
+    let-hasConnectionSettings="hasConnectionSettings"
     let-hasDevices="hasDevices"
     let-isAllDevicesOutdated="isAllDevicesOutdated"
     let-systemStatus="systemStatus">
+    <!-- Keep [disabled] in sync with AppStore.testrunButtonDisabled$. -->
     <button
       class="start-button"
-      aria-label="Start new testrun"
       color="primary"
+      aria-haspopup="dialog"
+      [attr.aria-describedby]="startTestingInstructionsId"
       [disabled]="
+        hasConnectionSettings !== true ||
         hasDevices === false ||
         isAllDevicesOutdated === true ||
         isTestrunInProgress(systemStatus?.status) ||

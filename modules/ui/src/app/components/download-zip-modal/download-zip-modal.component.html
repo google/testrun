@@ -15,12 +15,12 @@ limitations under the License.
 -->
 @if (data.testrunStatus) {
   <div class="testing-result-heading">
-    <p class="testing-result-title">
+    <h2 class="testing-result-title" mat-dialog-title>
       {{ data.testrunStatus.device.manufacturer }}
       {{ data.testrunStatus.device.model }}
       {{ data.testrunStatus.device.firmware }}
-    </p>
-    <p class="testing-result-subtitle">
+    </h2>
+    <p class="testing-result-subtitle" id="testing-result-subtitle">
       {{ data.testrunStatus.device.test_pack }} testing has just finished
     </p>
   </div>
@@ -43,19 +43,20 @@ limitations under the License.
   </div>
 }
 @if (!data.testrunStatus) {
-  <span class="risk-profile-select-form-title">Download ZIP file</span>
+  <h2 class="risk-profile-select-form-title" mat-dialog-title>
+    Download ZIP file
+  </h2>
 }
+<!-- The ZIP file downloads without a profile, so the instructions must not call
+     the select required: it reports aria-required="false" (WCAG 3.3.2). -->
 @if (profiles.length === 1) {
   <p class="risk-profile-select-form-content">
-    Risk Profile is required for device verification. Please consider going to
+    A Risk Profile is optional for this ZIP file, but required for device
+    verification. Please consider going to
     <a
-      tabindex="0"
-      role="link"
       class="redirect-link"
-      aria-label="Go to Risk Assessment tab"
-      (keydown.enter)="cancel(null)"
-      (keydown.space)="cancel(null)"
-      (click)="cancel(null)"
+      [href]="riskAssessmentHref"
+      (click)="goToRiskAssessment($event)"
       >Risk Assessment</a
     >
     and creating a profile to attach to your report.
@@ -64,16 +65,12 @@ limitations under the License.
 
 @if (profiles.length > 1) {
   <p class="risk-profile-select-form-content">
-    Risk Profile is required for device verification. Please select a profile
-    from the list, or go to
+    A Risk Profile is optional for this ZIP file, but required for device
+    verification. Please select a profile from the list, or go to
     <a
-      tabindex="0"
-      role="link"
       class="redirect-link"
-      aria-label="Go to Risk Assessment tab"
-      (keydown.enter)="cancel(null)"
-      (keydown.space)="cancel(null)"
-      (click)="cancel(null)"
+      [href]="riskAssessmentHref"
+      (click)="goToRiskAssessment($event)"
       >Risk Assessment</a
     >
     and create a new one to attach to your report.
@@ -82,11 +79,16 @@ limitations under the License.
 
 <div>
   <mat-form-field appearance="outline" class="profile-select">
+    <mat-label>Risk Profile</mat-label>
+    <!-- Named by the label and by the profile it shows, which MatSelect leaves
+         out of the name once the field has a label. Takes the dialog's initial
+         focus while it can be used. -->
     <mat-select
       #select
       [disabled]="profiles.length === 1"
       [(value)]="selectedProfile"
-      aria-label="Please choose a Risk Profile from the list">
+      [aria-labelledby]="select._valueId"
+      [attr.cdkFocusInitial]="profiles.length > 1 ? '' : null">
       <mat-select-trigger>
         {{ selectedProfile.name }}
         @if (selectedProfile.risk) {
@@ -123,18 +125,11 @@ limitations under the License.
   <mat-dialog-actions class="risk-profile-select-form-actions">
     @if (data.testrunStatus) {
       <app-download-report
+        textButton
         [data]="data.testrunStatus"
-        [tabindex]="-1"
-        [href]="data.testrunStatus.report">
-        <button
-          (click)="cancel(undefined)"
-          class="download-pdf-button"
-          color="primary"
-          aria-label="Download PDF report"
-          mat-button
-          type="button">
-          Download PDF report
-        </button>
+        [href]="data.testrunStatus.report"
+        (click)="cancel(undefined)">
+        Download PDF report
       </app-download-report>
     }
     <div>
@@ -151,9 +146,13 @@ limitations under the License.
         class="download-button"
         color="primary"
         mat-flat-button
-        aria-label="Download ZIP file"
         type="button">
-        {{ data.testrunStatus ? 'Download ZIP file' : 'Download' }}
+        @if (data.testrunStatus) {
+          Download ZIP file
+        } @else {
+          <!-- The name starts with the visible "Download" (WCAG 2.5.3). -->
+          Download<span class="visually-hidden"> ZIP file</span>
+        }
       </button>
     </div>
   </mat-dialog-actions>

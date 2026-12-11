@@ -1,0 +1,72 @@
+<!--
+Copyright 2026 Google LLC
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+<!-- The markup and classes of MatCalendarHeader, which the calendar styles. -->
+<div class="mat-calendar-header">
+  <div class="mat-calendar-controls">
+    <!-- Announces the period shown once "Previous" or "Next" is pressed. -->
+    <span class="cdk-visually-hidden" aria-live="polite">{{
+      periodButtonDescription
+    }}</span>
+    <!-- Named by its visible label first (WCAG 2.5.3), so, unlike in
+         MatCalendarHeader, it is not described by the period as well. -->
+    <button
+      matButton
+      type="button"
+      class="mat-calendar-period-button"
+      (click)="currentPeriodClicked()"
+      [attr.aria-label]="periodButtonName">
+      <span aria-hidden="true">{{ periodButtonText }}</span>
+      <svg
+        class="mat-calendar-arrow"
+        [class.mat-calendar-invert]="calendar.currentView !== 'month'"
+        viewBox="0 0 10 5"
+        focusable="false"
+        aria-hidden="true">
+        <polygon points="0,0 5,5 10,0" />
+      </svg>
+    </button>
+
+    <div class="mat-calendar-spacer"></div>
+
+    <button
+      matIconButton
+      type="button"
+      class="mat-calendar-previous-button"
+      [disabled]="!previousEnabled()"
+      (click)="previousClicked()"
+      [matTooltip]="prevButtonLabel"
+      [attr.aria-label]="prevButtonLabel"
+      disabledInteractive>
+      <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+        <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+      </svg>
+    </button>
+
+    <button
+      matIconButton
+      type="button"
+      class="mat-calendar-next-button"
+      [disabled]="!nextEnabled()"
+      (click)="nextClicked()"
+      [matTooltip]="nextButtonLabel"
+      [attr.aria-label]="nextButtonLabel"
+      disabledInteractive>
+      <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+        <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
+      </svg>
+    </button>
+  </div>
+</div>

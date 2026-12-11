@@ -72,8 +72,7 @@ limitations under the License.
         </div>
         <app-version
           [consentShown]="vm.consentShown"
-          (consentShownEvent)="consentShown()"
-          (navigateToRouteEvent)="navigateToRoute($event)"></app-version>
+          (consentShownEvent)="consentShown()"></app-version>
       </div>
     </mat-drawer>
     <mat-drawer-content class="app-content" role="region">
@@ -91,6 +90,8 @@ limitations under the License.
             class="app-toolbar-button app-toolbar-button-help-tips"
             mat-icon-button
             aria-label="Help tips"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="isHelpTipOpen()"
             matTooltip="Help tips"
             (click)="onCLoseTip(false)">
             <mat-icon>help</mat-icon>

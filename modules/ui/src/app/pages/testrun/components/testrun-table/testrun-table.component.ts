@@ -20,6 +20,7 @@ import {
   inject,
 } from '@angular/core';
 import {
+  getResultDetails,
   IResult,
   StatusOfTestResult,
   StatusResultClassName,
@@ -74,7 +75,10 @@ export class TestrunTableComponent {
 
   onRowSelected(testResult: IResult) {
     this.dialog.open(TestResultDialogComponent, {
-      ariaLabel: 'Test result information',
+      // Named by its `mat-dialog-title`, the test name, which an `ariaLabel`
+      // would override. Exposes the page behind as inert to assistive
+      // technologies.
+      ariaModal: true,
       data: {
         testResult,
       },
@@ -85,7 +89,38 @@ export class TestrunTableComponent {
     });
   }
 
-  isClickableRow = (i: number, row: IResult) => row.recommendations;
+  /**
+   * Whether the test result dialog has more to show for the result: steps to
+   * resolve on a non-compliant or error row, or the details of an error.
+   * Details of other results are already shown in full under the description.
+   */
+  hasResultDetails(testResult: IResult): boolean {
+    if (!testResult.name) {
+      return false;
+    }
+    const isNonCompliantOrError =
+      testResult.result === StatusOfTestResult.NonCompliant ||
+      testResult.result === StatusOfTestResult.Error;
+    return (
+      (isNonCompliantOrError && !!testResult.recommendations?.length) ||
+      (testResult.result === StatusOfTestResult.Error &&
+        !!getResultDetails(testResult))
+    );
+  }
+
+  /** Details shown under the description, or `''` when there are none. */
+  getDetails(testResult: IResult): string {
+    return getResultDetails(testResult);
+  }
+
+  /** Unique accessible name, also shown as the tooltip, of a details button. */
+  getDetailsButtonLabel(testResult: IResult): string {
+    return testResult.recommendations?.length
+      ? `View test details and steps to resolve for ${testResult.name}`
+      : `View test details for ${testResult.name}`;
+  }
+
+  isClickableRow = (i: number, row: IResult) => this.hasResultDetails(row);
 
   public getResultClass(result: string): StatusResultClassName {
     return this.testRunService.getResultClass(result);

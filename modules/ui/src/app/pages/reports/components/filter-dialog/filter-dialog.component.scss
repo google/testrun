@@ -31,6 +31,9 @@
   display: flex;
   flex-direction: column;
   padding: 0 4px;
+  // Its max height already fits the dialog in the viewport where possible;
+  // otherwise the dialog scrolls instead of crushing the content.
+  flex-shrink: 0;
 
   &:has(.text-field) {
     padding: 0 24px 16px;
@@ -43,6 +46,14 @@
 
 .filter-form {
   padding-top: 16px;
+
+  // Stacks the date field and calendar like the content does: the field
+  // keeps its size, while the calendar shrinks and the content scrolls.
+  &:has(> .date-field) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
 }
 
 .date-field {

@@ -13,21 +13,34 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import {
-  ComponentFixture,
-  TestBed,
-  fakeAsync,
-  tick,
-} from '@angular/core/testing';
-import { FocusMonitor } from '@angular/cdk/a11y';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { ESCAPE, TAB } from '@angular/cdk/keycodes';
 import { SearchComponent } from './search.component';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import {
   DateRange,
+  FilterItem,
   FilterName,
   FilterTitle,
   Filters,
 } from '../../../../model/filters';
+
+/** Dispatches a keydown like the browser does; CDK key managers read `keyCode`. */
+function pressKey(
+  target: Element,
+  key: string,
+  keyCode: number
+): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    keyCode,
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
 
 describe('SearchComponent', () => {
   let component: SearchComponent;
@@ -593,61 +606,134 @@ describe('SearchComponent', () => {
     });
   });
 
-  describe('Menu close & focus management', () => {
-    it('should set isMenuOpened to false and restore focus to filter button when closed via keydown', fakeAsync(() => {
-      const focusMonitor = TestBed.inject(FocusMonitor);
-      spyOn(focusMonitor, 'focusVia');
+  describe('"Filter reports" menu button (WAI-ARIA menu button pattern)', () => {
+    let filterButton: HTMLButtonElement;
 
-      component.isMenuOpened = true;
-      component.onMenuClosed('keydown');
+    /** Opens the filter menu the way users do: by activating "Filter reports". */
+    async function openMenu(): Promise<HTMLElement> {
+      filterButton.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return document.querySelector(
+        '.search-filter-menu[role="menu"]'
+      ) as HTMLElement;
+    }
 
-      expect(component.isMenuOpened).toBeFalse();
-      tick();
+    /** The menu item that opens the filter with the given visible name. */
+    function menuItem(name: FilterItem): HTMLElement {
+      return Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.search-filter-menu [role="menuitem"]'
+        )
+      ).find(
+        item =>
+          item.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim() ===
+          name
+      ) as HTMLElement;
+    }
 
-      const button = component.filterButton();
-      expect(focusMonitor.focusVia).toHaveBeenCalledWith(button!, 'keyboard');
-    }));
+    beforeEach(() => {
+      filterButton = compiled.querySelector(
+        '.filter-button'
+      ) as HTMLButtonElement;
+    });
 
-    it('should not restore focus to filter button when closed via click', fakeAsync(() => {
-      const focusMonitor = TestBed.inject(FocusMonitor);
-      spyOn(focusMonitor, 'focusVia');
+    it('should report the menu state on the "Filter reports" button itself', async () => {
+      expect(filterButton.getAttribute('aria-haspopup')).toBe('menu');
+      expect(filterButton.getAttribute('aria-expanded')).toBe('false');
+      expect(filterButton.hasAttribute('aria-controls'))
+        .withContext('no reference to a missing menu')
+        .toBeFalse();
 
-      component.isMenuOpened = true;
-      component.onMenuClosed('click');
+      const menu = await openMenu();
 
-      expect(component.isMenuOpened).toBeFalse();
-      tick();
+      expect(filterButton.getAttribute('aria-expanded')).toBe('true');
+      expect(filterButton.getAttribute('aria-controls')).toBe(menu.id);
+    });
 
-      expect(focusMonitor.focusVia).not.toHaveBeenCalled();
-    }));
+    it('should not split the menu trigger onto an element hidden from assistive technology', () => {
+      const triggers = compiled.querySelectorAll('.mat-mdc-menu-trigger');
 
-    it('should not restore focus to filter button when closed via tab', fakeAsync(() => {
-      const focusMonitor = TestBed.inject(FocusMonitor);
-      spyOn(focusMonitor, 'focusVia');
+      expect(triggers.length).toBe(1);
+      expect(triggers[0]).toBe(filterButton);
+      expect(
+        compiled.querySelector(
+          '[aria-hidden="true"]:is([aria-haspopup], [aria-expanded], [aria-controls])'
+        )
+      )
+        .withContext('a popup trigger that screen readers cannot perceive')
+        .toBeNull();
+    });
 
-      component.isMenuOpened = true;
-      component.onMenuClosed('tab');
+    it('should close the menu on Escape and return focus to "Filter reports"', async () => {
+      const menu = await openMenu();
+      expect(filterButton.classList)
+        .withContext('shown as pressed while the menu is open')
+        .toContain('active');
 
-      expect(component.isMenuOpened).toBeFalse();
-      tick();
+      pressKey(menu, 'Escape', ESCAPE);
+      fixture.detectChanges();
+      await fixture.whenStable();
 
-      expect(focusMonitor.focusVia).not.toHaveBeenCalled();
-    }));
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(filterButton.getAttribute('aria-expanded')).toBe('false');
+      expect(filterButton.classList).not.toContain('active');
+      expect(document.activeElement).toBe(filterButton);
+    });
 
-    it('should handle menuClosed from trigger without overriding keydown reason', fakeAsync(() => {
-      const focusMonitor = TestBed.inject(FocusMonitor);
-      spyOn(focusMonitor, 'focusVia');
+    it('should close the menu on Tab and return focus to "Filter reports", so that focus moves on from it', async () => {
+      await openMenu();
 
-      component.isMenuOpened = true;
-      component.onMenuClosed('keydown');
-      component.onMenuClosed();
+      const event = pressKey(menuItem(FilterItem.Started), 'Tab', TAB);
+      fixture.detectChanges();
 
-      expect(component.isMenuOpened).toBeFalse();
-      tick();
+      expect(filterButton.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement)
+        .withContext('the browser moves focus on from "Filter reports"')
+        .toBe(filterButton);
+      expect(event.defaultPrevented)
+        .withContext('Tab keeps its default action')
+        .toBeFalse();
+    });
 
-      const button = component.filterButton();
-      expect(focusMonitor.focusVia).toHaveBeenCalledWith(button!, 'keyboard');
-    }));
+    it('should close the menu when a filter is chosen, so that it never stays open behind the filter dialog', async () => {
+      const emitSpy = spyOn(component.emitOpenFilter, 'emit');
+      await openMenu();
+
+      menuItem(FilterItem.DeviceInfo).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(emitSpy).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({
+          filter: FilterName.DeviceInfo,
+          title: FilterTitle.DeviceInfo,
+        })
+      );
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(filterButton.getAttribute('aria-expanded')).toBe('false');
+      expect(filterButton.hasAttribute('aria-controls'))
+        .withContext('no reference to the closed menu')
+        .toBeFalse();
+    });
+
+    it('should move focus to "Filter reports" before the filter dialog opens, so that the dialog returns focus there', async () => {
+      const focusedWhenDialogOpens: (Element | null)[] = [];
+      spyOn(component.emitOpenFilter, 'emit').and.callFake(() => {
+        focusedWhenDialogOpens.push(document.activeElement);
+      });
+      await openMenu();
+      const deviceItem = menuItem(FilterItem.DeviceInfo);
+      deviceItem.focus(); // Reached with the arrow keys.
+
+      deviceItem.click(); // Enter on a menu item clicks it.
+
+      expect(focusedWhenDialogOpens)
+        .withContext(
+          'MatDialog returns focus to the element focused when it opens'
+        )
+        .toEqual([filterButton]);
+    });
   });
 
   describe('DOM rendering', () => {
@@ -784,6 +870,176 @@ describe('SearchComponent', () => {
       const spaceEvent = new KeyboardEvent('keydown', { key: ' ' });
       removeBtn.dispatchEvent(spaceEvent);
       expect(component.removeFilter).toHaveBeenCalled();
+    });
+  });
+
+  describe('focus after removing filters (WCAG 2.4.3)', () => {
+    beforeEach(() => {
+      component.filters = {
+        ...new Filters(),
+        quickSearch: ['test'],
+        deviceInfo: 'Pixel',
+        kernel: '6.8',
+      };
+      fixture.detectChanges();
+    });
+
+    /** The remove button of the chip with the given visible label. */
+    function removeButtonOf(label: string): HTMLButtonElement {
+      return compiled.querySelector(
+        `.filter-chip-remove[aria-label='Clear filter: ${label}']`
+      ) as HTMLButtonElement;
+    }
+
+    /** Accessible name of the focused element, else its tag name, e.g. "BODY". */
+    function focusedName(): string | undefined {
+      const focused = document.activeElement;
+      return focused?.getAttribute('aria-label') ?? focused?.tagName;
+    }
+
+    it('should move focus to the next chip when a chip is removed', () => {
+      removeButtonOf('Device: Pixel').focus();
+
+      removeButtonOf('Device: Pixel').click();
+      fixture.detectChanges();
+
+      expect(removeButtonOf('Device: Pixel')).toBeNull();
+      expect(focusedName()).toBe('Clear filter: Kernel: 6.8');
+    });
+
+    it('should move focus to the previous chip when the last chip is removed with Enter', () => {
+      const button = removeButtonOf('Kernel: 6.8');
+      button.focus();
+
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+
+      expect(removeButtonOf('Kernel: 6.8')).toBeNull();
+      expect(focusedName()).toBe('Clear filter: Device: Pixel');
+    });
+
+    it('should move focus to the next chip when a search chip is removed with Space', () => {
+      const button = removeButtonOf('search: "test"');
+      button.focus();
+
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+      fixture.detectChanges();
+
+      expect(removeButtonOf('search: "test"')).toBeNull();
+      expect(focusedName()).toBe('Clear filter: Device: Pixel');
+    });
+
+    it('should move focus to the search input when the only chip is removed', () => {
+      component.filters = { ...new Filters(), kernel: '6.8' };
+      fixture.detectChanges();
+      removeButtonOf('Kernel: 6.8').focus();
+
+      removeButtonOf('Kernel: 6.8').click();
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.filter-chip')).toBeNull();
+      expect(focusedName()).toBe('Search reports');
+    });
+
+    it('should move focus to the search input when all filters are cleared', () => {
+      const clearButton = compiled.querySelector(
+        '.clear-button'
+      ) as HTMLButtonElement;
+      clearButton.focus();
+
+      clearButton.click();
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.clear-button')).toBeNull();
+      expect(focusedName()).toBe('Search reports');
+    });
+
+    it('should keep focus in the search input when Backspace removes the last chip', () => {
+      const input = compiled.querySelector('.search-input') as HTMLInputElement;
+      input.focus();
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' }));
+      fixture.detectChanges();
+
+      expect(removeButtonOf('Kernel: 6.8')).toBeNull();
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('should not move focus when the removed chip does not have it', () => {
+      const input = compiled.querySelector('.search-input') as HTMLInputElement;
+      input.focus();
+
+      // A click that does not focus the button, as in Safari.
+      removeButtonOf('Device: Pixel').click();
+      fixture.detectChanges();
+
+      expect(removeButtonOf('Device: Pixel')).toBeNull();
+      expect(document.activeElement).toBe(input);
+    });
+  });
+
+  describe('filter change messages (WCAG 4.1.3)', () => {
+    beforeEach(() => {
+      component.filters = { ...new Filters(), kernel: '6.8' };
+      fixture.detectChanges();
+    });
+
+    /** Types `query` into the search input and presses Enter. */
+    function addSearch(query: string): void {
+      const input = compiled.querySelector('.search-input') as HTMLInputElement;
+      input.value = query;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+    }
+
+    /** Records the outputs of a filter change, in the order they emit. */
+    function recordOutputs(): string[] {
+      const outputs: string[] = [];
+      component.filterCleared.subscribe(() => outputs.push('filters'));
+      component.filterChanged.subscribe(message => outputs.push(message));
+      return outputs;
+    }
+
+    it('should report a removed chip once it has emitted the filters without it', () => {
+      const outputs = recordOutputs();
+
+      (
+        compiled.querySelector('.filter-chip-remove') as HTMLButtonElement
+      ).click();
+
+      expect(outputs).toEqual(['filters', 'Filter removed: Kernel: 6.8']);
+    });
+
+    it('should report a search added with Enter once it has emitted the filters with it', () => {
+      const outputs = recordOutputs();
+
+      addSearch('Pixel');
+
+      expect(outputs).toEqual(['filters', 'Filter added: search: "Pixel"']);
+    });
+
+    it('should report "All filters cleared" once it has emitted the empty filters', () => {
+      const outputs = recordOutputs();
+
+      (compiled.querySelector('.clear-button') as HTMLButtonElement).click();
+
+      expect(outputs).toEqual(['filters', 'All filters cleared']);
+    });
+
+    it('should leave announcing filter changes to its parent, which knows how many reports match', () => {
+      // `LiveAnnouncer` drops a message when another follows within 100ms, so
+      // a message of its own would cancel the one of its parent.
+      const announce = spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+
+      (
+        compiled.querySelector('.filter-chip-remove') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+      addSearch('Pixel');
+      (compiled.querySelector('.clear-button') as HTMLButtonElement).click();
+
+      expect(announce).not.toHaveBeenCalled();
     });
   });
 });

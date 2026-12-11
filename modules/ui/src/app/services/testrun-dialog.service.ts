@@ -27,7 +27,10 @@ export class TestrunDialogService {
     data: Partial<TestrunData>
   ): Observable<TestrunStatus | undefined> {
     const dialogRef = this.dialog.open(TestrunInitiateFormComponent, {
-      ariaLabel: 'Start new testrun',
+      // Named by its `mat-dialog-title`, "Start new Testrun", which an
+      // `ariaLabel` would override. Exposes the page behind as inert to
+      // assistive technologies.
+      ariaModal: true,
       data,
       autoFocus: 'first-tabbable',
       hasBackdrop: true,
@@ -47,6 +50,11 @@ export class TestrunDialogService {
 
   handleFocus(delay = 100): void {
     timer(delay).subscribe(() => {
+      // Never steal focus from a dialog that is still open (e.g. the blocking
+      // MQTT error dialog).
+      if (this.dialog.openDialogs.length > 0) {
+        return;
+      }
       this.focusManagerService.focusFirstElementInContainer();
     });
   }

@@ -20,15 +20,14 @@ import {
   Input,
   Output,
   viewChild,
-  inject,
+  viewChildren,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { MatMenuModule, MenuCloseReason } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { FocusMonitor, LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   DateRange,
   FilterName,
@@ -66,11 +65,18 @@ export class SearchComponent {
   @Output() emitOpenFilter = new EventEmitter<OpenFilterEvent>();
   @Output() filterCleared = new EventEmitter<Filters>();
   @Output() searchQueryChanged = new EventEmitter<string>();
+  /**
+   * Emits a status message for each filter change, e.g. "Filter removed:
+   * Kernel: 6.8", once `filterCleared` has emitted the new filters, so that
+   * the parent announces it with the number of reports that match them.
+   */
+  @Output() filterChanged = new EventEmitter<string>();
 
   readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   readonly filterButton = viewChild('filterButton', { read: ElementRef });
-  private readonly liveAnnouncer = inject(LiveAnnouncer, { optional: true });
-  private readonly focusMonitor = inject(FocusMonitor);
+  readonly menuTrigger = viewChild.required<MatMenuTrigger>('menuTrigger');
+  readonly chipRemoveButtons =
+    viewChildren<ElementRef<HTMLButtonElement>>('chipRemoveButton');
 
   public readonly FilterName = FilterName;
   public readonly FilterTitle = FilterTitle;
@@ -78,7 +84,6 @@ export class SearchComponent {
   inputValue: string = '';
   isFocused: boolean = false;
   isMenuOpened: boolean = false;
-  private lastCloseReason?: MenuCloseReason;
   filterMenuItems: FilterMenuItem[] = [
     {
       displayName: FilterItem.Started,
@@ -127,22 +132,6 @@ export class SearchComponent {
     },
   ];
 
-  onMenuClosed(reason?: MenuCloseReason): void {
-    if (reason !== undefined) {
-      this.lastCloseReason = reason;
-    }
-    this.isMenuOpened = false;
-    if (this.lastCloseReason === 'keydown') {
-      this.lastCloseReason = undefined;
-      setTimeout(() => {
-        const button = this.filterButton();
-        if (button?.nativeElement) {
-          this.focusMonitor.focusVia(button, 'keyboard');
-        }
-      });
-    }
-  }
-
   focusInput(): void {
     this.searchInput()?.nativeElement.focus();
   }
@@ -182,10 +171,7 @@ export class SearchComponent {
       this.filters.quickSearch = currentQueries;
       this.searchQueryChanged.emit(query);
       this.filterCleared.emit(this.filters);
-      this.liveAnnouncer?.announce(
-        `Filter added: search: "${query}"`,
-        'polite'
-      );
+      this.filterChanged.emit(`Filter added: search: "${query}"`);
       this.inputValue = '';
       if (this.searchInput()?.nativeElement) {
         this.searchInput()!.nativeElement.value = '';
@@ -423,6 +409,10 @@ export class SearchComponent {
     const filterKey = key as keyof Filters;
     const filterValue = value !== undefined ? value : this.filters[filterKey];
     const filterLabel = this.getFilterChipLabel(key, filterValue);
+    const nextFocus = this.getFocusAfterChipRemoval({
+      key,
+      value: filterValue,
+    });
 
     switch (key) {
       case FilterName.DeviceInfo:
@@ -467,7 +457,33 @@ export class SearchComponent {
         break;
     }
     this.filterCleared.emit(this.filters);
-    this.liveAnnouncer?.announce(`Filter removed: ${filterLabel}`, 'polite');
+    this.filterChanged.emit(`Filter removed: ${filterLabel}`);
+    nextFocus?.focus();
+  }
+
+  /**
+   * Where focus goes when `chip` is removed while its remove button has focus,
+   * so that focus does not drop to `<body>` with the button (WCAG 2.4.3): the
+   * next chip's remove button, else the previous one's, else the search input.
+   * `null` when focus is elsewhere, e.g. in the search input after Backspace.
+   */
+  private getFocusAfterChipRemoval(chip: ActiveFilterItem): HTMLElement | null {
+    const chipId = this.getChipTrackId(chip);
+    const index = this.getActiveFilters().findIndex(
+      item => this.getChipTrackId(item) === chipId
+    );
+    const buttons = this.chipRemoveButtons().map(
+      ({ nativeElement }) => nativeElement
+    );
+    if (index === -1 || buttons[index] !== document.activeElement) {
+      return null;
+    }
+    return (
+      buttons[index + 1] ??
+      buttons[index - 1] ??
+      this.searchInput()?.nativeElement ??
+      null
+    );
   }
 
   clearAll(event?: Event): void {
@@ -491,7 +507,10 @@ export class SearchComponent {
     this.filters.kernel = '';
     this.searchQueryChanged.emit('');
     this.filterCleared.emit(this.filters);
-    this.liveAnnouncer?.announce('All filters cleared', 'polite');
+    this.filterChanged.emit('All filters cleared');
+    // "Clear all" is removed with the chips; keep focus in the search field
+    // instead of dropping it to `<body>` (WCAG 2.4.3).
+    this.focusInput();
   }
 
   openFilterMenu(filter: FilterName, title: FilterTitle, event: Event): void {
@@ -508,6 +527,10 @@ export class SearchComponent {
     const trigger = this.filterButton()?.nativeElement
       ? new ElementRef(this.filterButton()!.nativeElement)
       : new ElementRef(event.currentTarget);
+    // Closes the menu before the dialog opens, so that no `role="menu"` stays
+    // open next to the `role="dialog"`. The menu returns focus to "Filter
+    // reports", where the dialog then returns focus when it closes.
+    this.menuTrigger().closeMenu();
     this.emitOpenFilter.emit({
       event: {
         ...event,

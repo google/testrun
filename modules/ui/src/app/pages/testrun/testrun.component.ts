@@ -16,20 +16,22 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnDestroy,
   inject,
+  viewChild,
 } from '@angular/core';
 import {
   StatusOfTestrun,
   TestrunStatus,
   TestsResponse,
 } from '../../model/testrun-status';
-import { Subject, takeUntil, timer } from 'rxjs';
+import { Subject, takeUntil } from 'rxjs';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { SimpleDialogComponent } from '../../components/simple-dialog/simple-dialog.component';
 import { LoaderService } from '../../services/loader.service';
 import { LOADER_TIMEOUT_CONFIG_TOKEN } from '../../services/loaderConfig';
-import { FocusManagerService } from '../../services/focus-manager.service';
+import { NotificationService } from '../../services/notification.service';
 import { TestrunStore } from './testrun.store';
 import { TestRunService } from '../../services/test-run.service';
 import { TestModule } from '../../model/device';
@@ -47,6 +49,7 @@ import { TestrunTableComponent } from './components/testrun-table/testrun-table.
 import { TestrunStatusCardComponent } from './components/testrun-status-card/testrun-status-card.component';
 import { DownloadOptionsComponent } from './components/download-options/download-options.component';
 import { TestrunDialogService } from '../../services/testrun-dialog.service';
+import { _IdGenerator } from '@angular/cdk/a11y';
 
 @Component({
   selector: 'app-progress',
@@ -79,26 +82,42 @@ export class TestrunComponent implements OnDestroy {
   private readonly testRunDialogService = inject(TestrunDialogService);
   private readonly testRunService = inject(TestRunService);
   dialog = inject(MatDialog);
-  private readonly focusManagerService = inject(FocusManagerService);
+  private readonly idGenerator = inject(_IdGenerator);
+  private readonly notificationService = inject(NotificationService);
   testrunStore = inject(TestrunStore);
 
   public readonly StatusOfTestrun = StatusOfTestrun;
   private destroy$: Subject<boolean> = new Subject<boolean>();
   viewModel$ = this.testrunStore.viewModel$;
+  /** Describes the "Start Testing" button by the visible instructions. */
+  readonly startTestingInstructionsId = inject(_IdGenerator).getId(
+    'app-start-testing-instructions-'
+  );
+  /** The page heading, which stays rendered while Testrun is cancelling. */
+  private readonly progressTitle =
+    viewChild<ElementRef<HTMLElement>>('progressTitle');
 
   isTestrunInProgress(status?: string) {
     return this.testRunService.testrunInProgress(status);
   }
 
   public openStopTestrunDialog() {
+    const contentId = this.idGenerator.getId(
+      'app-stop-testrun-dialog-content-'
+    );
     const dialogRef = this.dialog.open(SimpleDialogComponent, {
-      ariaLabel: `Stop Testrun`,
+      // Named by its `mat-dialog-title`, "Stop Testrun?", which an `ariaLabel`
+      // would override. Screen readers announce the warning with the name.
+      ariaDescribedBy: contentId,
+      // Exposes the page behind as inert to assistive technologies.
+      ariaModal: true,
       data: {
         icon: 'stop_circle',
         title: `Stop Testrun?`,
         content:
           'Testrun will be stopped without any track records and report generation.',
         confirmName: 'Stop',
+        contentId,
       },
       autoFocus: true,
       hasBackdrop: true,
@@ -131,10 +150,14 @@ export class TestrunComponent implements OnDestroy {
   }
   private setCancellingStatus() {
     this.testrunStore.setCancellingStatus();
-    const actionsButton = window.document.querySelector('app-side-button-menu');
-    timer(2000).subscribe(() => {
-      this.focusManagerService.focusFirstElementInContainer(actionsButton);
-    });
+    // Testrun no longer waits for the device: the "taking longer than
+    // expected" snack bar would only offer to stop it again.
+    this.notificationService.dismissSnackBar();
+    // The dialog has just returned focus to "Stop", which is removed while
+    // Testrun is cancelling. Move focus at once to the page heading above the
+    // "Cancelling" status rather than losing it, or moving it to the sidebar
+    // later (WCAG 2.4.3, 3.2.2).
+    this.progressTitle()?.nativeElement.focus();
   }
 
   private sendCloseRequest() {

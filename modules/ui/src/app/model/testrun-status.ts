@@ -79,8 +79,28 @@ export interface IResult {
   description: string;
   result: string;
   recommendations?: string[];
-  details?: string;
+  /**
+   * What the test found. The API sends an empty list, not an empty string,
+   * when a test has no details, e.g. for the error results of a test module
+   * that ended without results. Read it with `getResultDetails()`.
+   */
+  details?: string | string[] | null;
   required_result: RequiredResult;
+}
+
+/**
+ * Details of a test result as display text: trimmed, with the entries of a
+ * list joined by "; " as in the report. Empty when there are no details to
+ * show, e.g. for `[]`, `null`, or whitespace only.
+ */
+export function getResultDetails(result: IResult): string {
+  const { details } = result;
+  const entries = Array.isArray(details) ? details : [details];
+  return entries
+    .filter((entry): entry is string => typeof entry === 'string')
+    .map(entry => entry.trim())
+    .filter(entry => entry !== '')
+    .join('; ');
 }
 
 export enum RequiredResult {

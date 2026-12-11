@@ -30,7 +30,17 @@ interface DialogData {
   icon?: string;
   title?: string;
   content?: string;
+  /**
+   * Id for the content, so that the opener can describe the dialog by it via
+   * `MatDialogConfig.ariaDescribedBy`.
+   */
+  contentId?: string;
   confirmName?: string;
+  /**
+   * Ignores Escape and offers only the confirm action, e.g. "Reload", which
+   * keeps a keyboard-operable way out of the dialog.
+   */
+  isPersistent?: boolean;
 }
 
 @Component({
@@ -58,6 +68,7 @@ export class SimpleDialogComponent extends ComponentWithAnnouncement(
     super(dialogRef, data.title, liveAnnouncer, focusService);
     this.dialogRef = dialogRef;
     this.data = data;
+    this.disableEscape = !!data?.isPersistent;
     this.liveAnnouncer = liveAnnouncer;
     this.focusService = focusService;
   }

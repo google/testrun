@@ -30,7 +30,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { of } from 'rxjs';
 import { NEW_VERSION, VERSION } from '../../../mocks/version.mock';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
-import { Routes } from '../../../model/routes';
 
 describe('ConsentDialogComponent', () => {
   let component: ConsentDialogComponent;
@@ -73,7 +72,7 @@ describe('ConsentDialogComponent', () => {
     const confirmButton = compiled.querySelector(
       '.confirm-button'
     ) as HTMLButtonElement;
-    const dialogRes = { grant: true, route: undefined };
+    const dialogRes = { grant: true };
 
     confirmButton?.click();
 
@@ -89,41 +88,9 @@ describe('ConsentDialogComponent', () => {
     const confirmButton = compiled.querySelector(
       '.confirm-button'
     ) as HTMLButtonElement;
-    const dialogRes = { grant: false, route: undefined };
+    const dialogRes = { grant: false };
 
     confirmButton?.click();
-
-    expect(closeSpy).toHaveBeenCalledWith(dialogRes);
-
-    closeSpy.calls.reset();
-  });
-
-  it('should close dialog with devices route on device link click', () => {
-    component.optOut = true;
-    fixture.detectChanges();
-    const closeSpy = spyOn(component.dialogRef, 'close');
-    const devicesLink = compiled.querySelector(
-      '#devices-link'
-    ) as HTMLButtonElement;
-    const dialogRes = { grant: false, route: Routes.Devices };
-
-    devicesLink?.click();
-
-    expect(closeSpy).toHaveBeenCalledWith(dialogRes);
-
-    closeSpy.calls.reset();
-  });
-
-  it('should close dialog with risk profiles route on risk profiles link click', () => {
-    component.optOut = true;
-    fixture.detectChanges();
-    const closeSpy = spyOn(component.dialogRef, 'close');
-    const devicesLink = compiled.querySelector(
-      '#risk-profiles-link'
-    ) as HTMLButtonElement;
-    const dialogRes = { grant: false, route: Routes.RiskAssessment };
-
-    devicesLink?.click();
 
     expect(closeSpy).toHaveBeenCalledWith(dialogRes);
 
@@ -132,11 +99,14 @@ describe('ConsentDialogComponent', () => {
 
   it('should not close dialog on download link click', () => {
     const closeSpy = spyOn(component.dialogRef, 'close');
-    const confirmButton = compiled.querySelector(
+    const downloadLink = compiled.querySelector(
       '.download-link'
     ) as HTMLAnchorElement;
+    // Don't let the link open a real tab: the test page would lose focus and
+    // later specs that check focus styles would fail.
+    downloadLink.addEventListener('click', event => event.preventDefault());
 
-    confirmButton?.click();
+    downloadLink.click();
 
     expect(closeSpy).toHaveBeenCalledTimes(0);
   });

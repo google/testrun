@@ -5,14 +5,20 @@
     for="{{ key }}-group">
     {{ groupLabel }}
   </label>
-  <p class="setting-label-description">
+  <p class="setting-label-description" id="{{ key }}-description">
     {{ description }}
   </p>
 </div>
 
 <mat-form-field appearance="outline" class="setting-field">
+  <!-- Named by the label and by the value or placeholder the select shows,
+       which MatSelect leaves out of the name once aria-labelledby is set. -->
   <mat-select
-    aria-labelledby="{{ key }}-group-label"
+    #select
+    [aria-labelledby]="key + '-label ' + select._valueId"
+    [aria-describedby]="describedBy"
+    [errorStateMatcher]="errorStateMatcher"
+    [required]="required()"
     id="{{ key }}-group"
     ngDefaultControl
     class="setting-radio-group"
@@ -41,6 +47,6 @@
     }
   </mat-select>
 </mat-form-field>
-<div class="info-column">
+<div class="info-column" id="{{ key }}-info">
   <ng-content></ng-content>
 </div>

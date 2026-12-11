@@ -18,7 +18,7 @@ import {
   RiskResultClassName,
 } from '../../model/profile';
 import { MatButtonModule } from '@angular/material/button';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DatePipe, LocationStrategy } from '@angular/common';
 import { MatFormField } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatOptionModule } from '@angular/material/core';
@@ -42,8 +42,11 @@ interface DialogData {
   report: string | null;
   export: string | null;
   isPilot?: boolean;
-  device: Device;
-  started: string | null;
+  // Name the ZIP file after the test run, as its PDF report is named.
+  device?: Device;
+  status?: StatusOfTestrun;
+  result?: ResultOfTestrun;
+  started?: string | null;
 }
 
 export enum DialogCloseAction {
@@ -71,6 +74,7 @@ export interface DialogCloseResult {
   ],
   templateUrl: './download-zip-modal.component.html',
   styleUrl: './download-zip-modal.component.scss',
+  providers: [DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DownloadZipModalComponent
@@ -82,6 +86,7 @@ export class DownloadZipModalComponent
   data = inject<DialogData>(MAT_DIALOG_DATA);
   private route = inject(Router);
   private focusManagerService = inject(FocusManagerService);
+  private datePipe = inject(DatePipe);
 
   private destroy$: Subject<boolean> = new Subject<boolean>();
   readonly NO_PROFILE = {
@@ -91,6 +96,10 @@ export class DownloadZipModalComponent
   public readonly Routes = Routes;
   public readonly StatusOfTestrun = StatusOfTestrun;
   public readonly ResultOfTestrun = ResultOfTestrun;
+  /** The Risk Assessment page URL as the app writes it, e.g. `#/risk-assessment`. */
+  readonly riskAssessmentHref = inject(LocationStrategy).prepareExternalUrl(
+    Routes.RiskAssessment
+  );
   profiles: Profile[] = [];
   selectedProfile: Profile;
   constructor() {
@@ -176,6 +185,15 @@ export class DownloadZipModalComponent
     } as DialogCloseResult);
   }
 
+  /**
+   * Closes the dialog, which then opens the Risk Assessment page, instead of
+   * letting the browser follow the link.
+   */
+  goToRiskAssessment(event: Event): void {
+    event.preventDefault();
+    this.cancel(null);
+  }
+
   public getRiskClass(riskResult: string): RiskResultClassName {
     return this.testRunService.getRiskClass(riskResult);
   }
@@ -193,7 +211,24 @@ export class DownloadZipModalComponent
     );
   }
 
-  private getZipName(data: DialogData) {
-    return `${data.device.manufacturer}_${data.device.model}_${data.device.firmware}_${data.started}`;
+  /**
+   * Names the ZIP file as the PDF report of the test run is named, e.g.
+   * `delta_03-din-cpu_1.2.2_compliant_22_jun_2023_9:20`, rather than after the
+   * MAC address of the device, as the server response does. Leaves out the
+   * details it is not given: the name must never stop the download. Without
+   * the device, returns `''` to keep the name of the server response.
+   */
+  private getZipName({ device, status, result, started }: DialogData): string {
+    if (!device) {
+      return '';
+    }
+    const details = [
+      device.manufacturer,
+      device.model,
+      device.firmware,
+      result || status,
+      started && this.datePipe.transform(started, 'd MMM y H:mm'),
+    ];
+    return details.filter(Boolean).join(' ').replace(/ /g, '_').toLowerCase();
   }
 }

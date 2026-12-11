@@ -25,6 +25,11 @@ import { DeviceItemComponent } from './device-item.component';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 
+/** Collapses whitespace the way the accessible name computation does. */
+function normalizeWhitespace(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 describe('DeviceItemComponent', () => {
   let component: DeviceItemComponent;
   let fixture: ComponentFixture<DeviceItemComponent>;
@@ -98,6 +103,34 @@ describe('DeviceItemComponent', () => {
 
       expect(clickSpy).toHaveBeenCalledWith(component.device);
     });
+
+    describe('as a static summary, like the selected device in Start new Testrun (WCAG 4.1.2)', () => {
+      beforeEach(() => {
+        fixture.componentRef.setInput('device', {
+          ...component.device,
+          test_pack: TestingType.Qualification,
+        });
+        fixture.componentRef.setInput('tabIndex', -1);
+        fixture.detectChanges();
+      });
+
+      it('should be read from its content, without an aria-label, which is prohibited on its generic element', () => {
+        const summary = compiled.querySelector('.device-item') as HTMLElement;
+
+        expect(summary.tagName).toBe('DIV');
+        expect(summary.hasAttribute('role'))
+          .withContext('a generic element')
+          .toBeFalse();
+        expect(summary.hasAttribute('aria-label')).toBeFalse();
+        expect(summary.tabIndex)
+          .withContext('nothing to operate, so not in the Tab order')
+          .toBe(-1);
+        // The content already holds the test pack, manufacturer, and model.
+        expect(normalizeWhitespace(summary.innerText)).toBe(
+          'Device Qualification Delta O3-DIN-CPU'
+        );
+      });
+    });
   });
 
   describe('with device view as WithActions', () => {
@@ -161,6 +194,44 @@ describe('DeviceItemComponent', () => {
       const editBtn = compiled.querySelector('.button-edit') as HTMLElement;
 
       expect(editBtn.getAttribute('disabled')).toBeNull();
+    });
+
+    describe('edit button focus ring', () => {
+      let editButton: HTMLButtonElement;
+
+      beforeEach(() => {
+        editButton = compiled.querySelector(
+          '.button-edit'
+        ) as HTMLButtonElement;
+      });
+
+      afterEach(() => {
+        editButton.blur();
+      });
+
+      // The browser default ring (`outline: 1px auto`, e.g. #a8c7fa) is below
+      // the 3:1 non-text contrast minimum on the Devices page card backgrounds.
+      it('should show a high-contrast focus ring only while focused with the keyboard', () => {
+        expect(getComputedStyle(editButton).outlineStyle)
+          .withContext('no ring before the card is focused')
+          .toBe('none');
+
+        editButton.focus();
+
+        expect(editButton.matches(':focus-visible'))
+          .withContext(
+            JSON.stringify({
+              hasFocus: document.hasFocus(),
+              activeTag: document.activeElement?.tagName,
+            })
+          )
+          .toBeTrue();
+        const style = getComputedStyle(editButton);
+        expect(style.outlineStyle).toBe('solid');
+        expect(style.outlineWidth).toBe('2px');
+        expect(style.outlineColor).toBe('rgb(0, 0, 0)');
+        expect(style.outlineOffset).toBe('2px');
+      });
     });
   });
 });

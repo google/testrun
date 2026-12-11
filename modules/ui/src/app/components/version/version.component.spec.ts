@@ -33,7 +33,6 @@ import { of } from 'rxjs';
 import { MatDialogRef } from '@angular/material/dialog';
 import { ConsentDialogComponent } from './consent-dialog/consent-dialog.component';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
-import { Routes } from '../../model/routes';
 
 describe('VersionComponent', () => {
   let component: VersionComponent;
@@ -106,23 +105,17 @@ describe('VersionComponent', () => {
     expect(openSpy).toHaveBeenCalled();
   });
 
-  it('should emit navigateToRouteEvent when dialogResult contains a route', () => {
-    const navigateToRouteEventSpy = spyOn(
-      component.navigateToRouteEvent,
-      'emit'
-    );
-    const mockDialogResult = {
-      grant: true,
-      route: Routes.Devices,
-    };
+  it('should grant GA consent when dialog is closed with grant true', () => {
     spyOn(component.dialog, 'open').and.returnValue({
-      afterClosed: () => of(mockDialogResult),
+      afterClosed: () => of({ grant: true }),
     } as MatDialogRef<typeof ConsentDialogComponent>);
 
     component.openConsentDialog(VERSION);
 
-    expect(navigateToRouteEventSpy).toHaveBeenCalledTimes(1);
-    expect(navigateToRouteEventSpy).toHaveBeenCalledWith(Routes.Devices);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect((<any>window).gtag).toHaveBeenCalledWith('consent', 'update', {
+      analytics_storage: 'granted',
+    });
   });
 
   describe('update is not available', () => {

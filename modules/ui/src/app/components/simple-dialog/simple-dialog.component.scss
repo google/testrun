@@ -33,10 +33,16 @@
 
 .simple-dialog-title {
   @include mixins.headline-small();
+  margin: 0;
   padding: 0;
   text-align: center;
   color: colors.$on-surface;
   font-family: variables.$font-primary;
+
+  // The 40px line strut of `mat-dialog-title` would make the title taller.
+  &::before {
+    display: none;
+  }
 }
 
 .simple-dialog-content {

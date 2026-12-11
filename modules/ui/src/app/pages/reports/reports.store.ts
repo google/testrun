@@ -125,20 +125,25 @@ export class ReportsStore extends ComponentStore<ReportsComponentState> {
     };
   });
 
-  deleteReport = this.effect<string>(trigger$ => {
-    return trigger$.pipe(
-      exhaustMap(url => {
-        return this.testRunService.deleteReport(url).pipe(
-          withLatestFrom(this.history$),
-          tap(([remove, current]) => {
-            if (remove) {
-              this.removeReport(url, current);
-            }
-          })
-        );
-      })
-    );
-  });
+  deleteReport = this.effect<{ url: string; onDelete: () => void }>(
+    trigger$ => {
+      return trigger$.pipe(
+        exhaustMap(({ url, onDelete }) => {
+          return this.testRunService.deleteReport(url).pipe(
+            withLatestFrom(this.history$),
+            tap(([remove, current]) => {
+              if (remove) {
+                // While the report's row is still rendered, so that focus can
+                // move off it.
+                onDelete();
+                this.removeReport(url, current);
+              }
+            })
+          );
+        })
+      );
+    }
+  );
 
   updateSort = this.effect<MatSort>(sort$ => {
     return sort$.pipe(

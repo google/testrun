@@ -24,7 +24,7 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Profile } from '../../model/profile';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { DownloadZipModalComponent } from '../download-zip-modal/download-zip-modal.component';
 import { ReportActionComponent } from '../report-action/report-action.component';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
@@ -49,6 +49,12 @@ export class DownloadReportZipComponent
   @Input() profiles: Profile[] = [];
   @Input() report: string | null | undefined = null;
   @Input() export: string | null | undefined = null;
+  /**
+   * Where focus goes when the ZIP dialog closes. By default, the element that
+   * had focus when it opened; a menu passes its trigger instead, because it
+   * removes this item when it closes.
+   */
+  @Input() restoreFocus: MatDialogConfig['restoreFocus'] = true;
 
   @HostListener('click', ['$event'])
   @HostListener('keydown.enter', ['$event'])
@@ -58,16 +64,22 @@ export class DownloadReportZipComponent
     event.stopPropagation();
 
     this.dialog.open(DownloadZipModalComponent, {
-      ariaLabel: 'Download zip',
+      // Named by its `mat-dialog-title`, "Download ZIP file", which an
+      // `ariaLabel` would override. Exposes the page behind as inert;
+      // `mat-select` keeps its options reachable via the dialog's `aria-owns`.
+      ariaModal: true,
       data: {
         profiles: this.profiles,
         report: this.report,
         export: this.export,
         isPilot: this.data?.device.test_pack === TestingType.Pilot,
         device: this.data?.device,
+        status: this.data?.status,
+        result: this.data?.result,
         started: this.data?.started,
       },
       autoFocus: true,
+      restoreFocus: this.restoreFocus,
       hasBackdrop: true,
       disableClose: true,
       panelClass: 'initiate-test-run-dialog',
@@ -76,6 +88,18 @@ export class DownloadReportZipComponent
 
   @HostBinding('tabIndex')
   readonly tabIndex = 0;
+
+  /** A button by default; `menuitem` inside a menu. */
+  @HostBinding('attr.role')
+  @Input()
+  role = 'button';
+
+  @HostBinding('attr.aria-label')
+  get ariaLabel(): string {
+    return this.isNamedAfterTestrun()
+      ? `Download zip for Testrun # ${this.getTestRunId(this.data)}`
+      : 'Download ZIP file';
+  }
 
   @HostListener('mouseenter')
   @HostListener('keyup')
@@ -90,12 +114,20 @@ export class DownloadReportZipComponent
   }
 
   ngOnInit() {
-    if (this.data) {
+    if (this.isNamedAfterTestrun()) {
       this.tooltip.message = `Download zip for Testrun # ${this.getTestRunId(this.data)}`;
     }
   }
 
   constructor() {
     super();
+  }
+
+  /**
+   * As an icon-only button, e.g. in a Reports row, the control is named after
+   * its test run. A menu item is named by its visible text (WCAG 2.5.3).
+   */
+  private isNamedAfterTestrun(): boolean {
+    return !!this.data && this.role !== 'menuitem';
   }
 }
