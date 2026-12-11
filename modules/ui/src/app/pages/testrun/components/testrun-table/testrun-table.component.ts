@@ -19,7 +19,6 @@ import {
   Input,
   inject,
 } from '@angular/core';
-import { _IdGenerator } from '@angular/cdk/a11y';
 import {
   getResultDetails,
   IResult,
@@ -64,16 +63,7 @@ export class TestrunTableComponent {
   private readonly testRunService = inject(TestRunService);
   public readonly CalloutType = CalloutType;
   @Input() dataSource!: IResult[] | undefined;
-  /**
-   * Whether tests are still running, or stopping, so their results can still
-   * change. The instructions above the table wait until testing ends.
-   */
-  @Input() testsRunning = false;
   dialog = inject(MatDialog);
-  /** Describes the table by the visible instructions above it, if shown. */
-  readonly instructionsId = inject(_IdGenerator).getId(
-    'app-testrun-table-instructions-'
-  );
 
   displayedColumns: string[] = [
     'name',
@@ -101,23 +91,21 @@ export class TestrunTableComponent {
 
   /**
    * Whether the test result dialog has more to show for the result: steps to
-   * resolve, or the details of an error. Details of other results are already
-   * shown in full under the description.
+   * resolve on a non-compliant or error row, or the details of an error.
+   * Details of other results are already shown in full under the description.
    */
   hasResultDetails(testResult: IResult): boolean {
+    if (!testResult.name) {
+      return false;
+    }
+    const isNonCompliantOrError =
+      testResult.result === StatusOfTestResult.NonCompliant ||
+      testResult.result === StatusOfTestResult.Error;
     return (
-      !!testResult.recommendations?.length ||
+      (isNonCompliantOrError && !!testResult.recommendations?.length) ||
       (testResult.result === StatusOfTestResult.Error &&
         !!getResultDetails(testResult))
     );
-  }
-
-  /**
-   * Whether any result has a details button, which the instructions above the
-   * table are about. Tests that are running or not started have none.
-   */
-  hasAnyResultDetails(results: readonly IResult[]): boolean {
-    return results.some(result => this.hasResultDetails(result));
   }
 
   /** Details shown under the description, or `''` when there are none. */

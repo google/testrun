@@ -256,8 +256,6 @@ describe('ProgressTableComponent', () => {
         getRows().find(row => getRowName(row) === name) as HTMLElement;
       const getDetailsButton = (name: string): HTMLButtonElement | null =>
         getRow(name).querySelector<HTMLButtonElement>(DETAILS_BUTTON);
-      const getInstructions = (table: HTMLElement): HTMLElement | null =>
-        document.getElementById(table.getAttribute('aria-describedby') ?? '');
 
       beforeEach(() => {
         component.dataSource = [
@@ -270,39 +268,22 @@ describe('ProgressTableComponent', () => {
         fixture.detectChanges();
       });
 
-      it('should name the table and describe it by the visible instructions above it', () => {
+      it('should name the table without rendering instructional text above it', () => {
         const table = compiled.querySelector('mat-table') as HTMLElement;
+        const headerRow = compiled.querySelector(
+          'mat-header-row'
+        ) as HTMLElement;
 
         expect(table.getAttribute('role')).toBe('table');
         expect(table.getAttribute('aria-label')).toBe('Test results');
-        expect(textOfIdRefs(table.getAttribute('aria-describedby'))).toBe(
+        expect(compiled.querySelector('.table-instructions')).toBeNull();
+        expect((compiled.textContent ?? '').replace(/\s+/g, ' ')).not.toContain(
           INSTRUCTIONS
         );
-        const instructions = getInstructions(table);
-        expect(instructions).withContext('instructions').not.toBeNull();
-        expect(instructions?.getBoundingClientRect().width).toBeGreaterThan(1);
-        expect(instructions?.getBoundingClientRect().height).toBeGreaterThan(1);
-        expect(
-          (instructions?.compareDocumentPosition(table) ?? 0) &
-            Node.DOCUMENT_POSITION_FOLLOWING
-        )
-          .withContext('the instructions are read before the table')
-          .toBeTruthy();
-      });
-
-      it('should show the instructions with at least 4.5:1 text contrast', () => {
-        const table = compiled.querySelector('mat-table') as HTMLElement;
-        const instructions = getInstructions(table) as HTMLElement;
-        expect(instructions).withContext('instructions').not.toBeNull();
-
-        const ratio = contrastRatio(
-          getComputedStyle(instructions).color,
-          effectiveBackground(instructions)
+        expect(table.hasAttribute('aria-describedby')).toBeFalse();
+        expect(headerRow.getBoundingClientRect().top).toBe(
+          compiled.getBoundingClientRect().top
         );
-
-        expect(ratio)
-          .withContext(`contrast ${ratio.toFixed(2)}:1`)
-          .toBeGreaterThanOrEqual(4.5);
       });
 
       it('should name the details column header with text, not only an aria-label', () => {
@@ -513,8 +494,6 @@ describe('ProgressTableComponent', () => {
       });
 
       describe('instructions', () => {
-        // A test run in progress, as in the bug report: no result has a
-        // details button yet.
         const RUNNING_RESULTS: IResult[] = [
           TEST_DATA_RESULT[0],
           {
@@ -530,145 +509,91 @@ describe('ProgressTableComponent', () => {
             required_result: RequiredResult.Required,
           },
         ];
-        // The same tests once testing has ended.
         const COMPLETED_RESULTS: IResult[] = [
           TEST_DATA_RESULT[0],
           { ...RUNNING_RESULTS[1], result: StatusOfTestResult.NotDetected },
           { ...RUNNING_RESULTS[2], result: StatusOfTestResult.Compliant },
         ];
-        // The same tests once testing was stopped: the running test ends in
-        // an error, and the others never start.
-        const STOPPED_RESULTS: IResult[] = [
-          TEST_DATA_RESULT[0],
-          { ...RUNNING_RESULTS[1], result: StatusOfTestResult.Error },
-          RUNNING_RESULTS[2],
-        ];
-        // Results with a details button, which the instructions are about.
+        const ERROR_WITH_RECOMMENDATIONS: IResult = {
+          ...ERROR_WITHOUT_DETAILS,
+          recommendations: ['Check network capture configuration'],
+        };
         const RESULTS_WITH_DETAILS = [
           [
             'a non-compliant result with steps to resolve',
             NON_COMPLIANT_WITH_STEPS,
           ],
           ['an error result with details', ERROR_WITH_DETAILS],
+          ['an error result with steps to resolve', ERROR_WITH_RECOMMENDATIONS],
         ] as const;
 
-        const setResults = (
-          results: readonly IResult[],
-          testsRunning: boolean
-        ): void => {
+        const setResults = (results: readonly IResult[]): void => {
           fixture.componentRef.setInput('dataSource', results);
-          fixture.componentRef.setInput('testsRunning', testsRunning);
           fixture.detectChanges();
         };
         const getTable = (): HTMLElement =>
           compiled.querySelector('mat-table') as HTMLElement;
-        const getHeaderRow = (): HTMLElement =>
-          compiled.querySelector('mat-header-row') as HTMLElement;
         const expectNoDetailsButtons = (): void => {
           expect(compiled.querySelectorAll(DETAILS_BUTTON).length)
             .withContext('details buttons')
             .toBe(0);
         };
-
-        /** Expects no instructions, and no table description pointing to them. */
         const expectNoInstructions = (): void => {
           expect(compiled.querySelector('.table-instructions')).toBeNull();
           expect(
             (compiled.textContent ?? '').replace(/\s+/g, ' ')
           ).not.toContain(INSTRUCTIONS);
-          expect(getTable().hasAttribute('aria-describedby'))
-            .withContext('the table is not described by missing instructions')
-            .toBeFalse();
+          expect(getTable().hasAttribute('aria-describedby')).toBeFalse();
         };
 
-        /** Expects the instructions above the table header, describing it. */
-        const expectInstructionsAboveTable = (): void => {
-          const table = getTable();
-          const instructions = getInstructions(table);
-          expect(textOfIdRefs(table.getAttribute('aria-describedby'))).toBe(
-            INSTRUCTIONS
-          );
-          expect(instructions?.getBoundingClientRect().height).toBeGreaterThan(
-            1
-          );
-          expect(instructions?.getBoundingClientRect().bottom)
-            .withContext('the instructions end above the table header')
-            .toBeLessThanOrEqual(getHeaderRow().getBoundingClientRect().top);
-        };
-
-        it('should not show the instructions while tests are running and no result has a details button', () => {
-          setResults(RUNNING_RESULTS, true);
-
-          expectNoDetailsButtons();
-          expectNoInstructions();
-        });
-
-        it('should not show the instructions when testing ends without a result with a details button', () => {
-          setResults(
-            [
-              TEST_DATA_RESULT[1], // Non-Compliant without steps to resolve
-              ERROR_WITHOUT_DETAILS,
-              COMPLIANT_WITH_DETAILS,
-            ],
-            false
-          );
+        it('should not show the instructions while tests are running', () => {
+          setResults(RUNNING_RESULTS);
 
           expectNoDetailsButtons();
           expectNoInstructions();
         });
 
         RESULTS_WITH_DETAILS.forEach(([kind, result]) => {
-          it(`should not show the instructions while tests are running, even once ${kind} arrives`, () => {
-            setResults(RUNNING_RESULTS, true);
-            setResults([...RUNNING_RESULTS, result], true);
+          it(`should offer the details button without rendering instructions for ${kind}`, () => {
+            setResults([...COMPLETED_RESULTS, result]);
 
             expect(getDetailsButton(result.name))
-              .withContext('the details button is offered while tests run')
+              .withContext('details button')
               .not.toBeNull();
             expectNoInstructions();
           });
+        });
 
-          it(`should show the instructions above the table once testing ends with ${kind}`, () => {
-            setResults([...RUNNING_RESULTS, result], true);
-            setResults([...COMPLETED_RESULTS, result], false);
+        it('should not show a details button for placeholder or unnamed rows', () => {
+          setResults([
+            {} as IResult,
+            { ...NON_COMPLIANT_WITH_STEPS, name: '' },
+          ]);
 
-            expectInstructionsAboveTable();
-          });
-
-          it(`should show the instructions once testing stops with ${kind}, even if some tests never started`, () => {
-            setResults([...RUNNING_RESULTS, result], true);
-            setResults([...STOPPED_RESULTS, result], false);
-
-            expectInstructionsAboveTable();
-          });
+          expectNoDetailsButtons();
+          expectNoInstructions();
         });
 
         (
           [
-            ['no result has a details button', RUNNING_RESULTS],
-            [
-              'a result has a details button',
-              [...RUNNING_RESULTS, NON_COMPLIANT_WITH_STEPS],
-            ],
+            StatusOfTestResult.Compliant,
+            StatusOfTestResult.Info,
+            StatusOfTestResult.InProgress,
+            StatusOfTestResult.NotStarted,
           ] as const
-        ).forEach(([state, results]) => {
-          it(`should start the table header at the top of the table while tests are running and ${state}`, () => {
-            setResults(results, true);
+        ).forEach(status => {
+          it(`should not show a details button when a "${status}" row has recommendations`, () => {
+            setResults([
+              {
+                ...TEST_DATA_RESULT[0],
+                result: status,
+                recommendations: ['Unexpected recommendation'],
+              },
+            ]);
 
-            expect(getHeaderRow().getBoundingClientRect().top).toBe(
-              compiled.getBoundingClientRect().top
-            );
+            expectNoDetailsButtons();
+            expectNoInstructions();
           });
-        });
-
-        it('should remove the instructions when a new test run has no result with a details button', () => {
-          expect(textOfIdRefs(getTable().getAttribute('aria-describedby')))
-            .withContext('before the new test run')
-            .toBe(INSTRUCTIONS);
-
-          setResults(RUNNING_RESULTS, true);
-
-          expectNoInstructions();
         });
       });
 
@@ -897,7 +822,7 @@ describe('ProgressTableComponent', () => {
           expect(table.getAttribute('aria-label')).toBe('Test results');
         });
 
-        it('should show the instructions as soon as a test result offers the details button', () => {
+        it('should offer the details button without instructions once a qualifying result arrives', () => {
           fixture.componentRef.setInput('dataSource', [
             ...RESULTS_WITHOUT_DETAILS,
             NON_COMPLIANT_WITH_STEPS,
@@ -908,9 +833,8 @@ describe('ProgressTableComponent', () => {
           expect(getDetailsButton(NON_COMPLIANT_WITH_STEPS.name))
             .withContext('details button')
             .not.toBeNull();
-          expect(textOfIdRefs(table.getAttribute('aria-describedby'))).toBe(
-            INSTRUCTIONS
-          );
+          expect(compiled.querySelector('.table-instructions')).toBeNull();
+          expect(table.hasAttribute('aria-describedby')).toBeFalse();
         });
       });
     });
@@ -936,54 +860,6 @@ function boxSides(
   return ['top', 'right', 'bottom', 'left'].map(side =>
     style.getPropertyValue(`${property}-${side}`)
   );
-}
-
-type Rgb = [number, number, number];
-
-/** Parses a computed `rgb()`/`rgba()` or `color(srgb …)` value; alpha is ignored. */
-function parseColor(value: string): Rgb {
-  const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(value);
-  if (srgb) {
-    return [
-      Number(srgb[1]) * 255,
-      Number(srgb[2]) * 255,
-      Number(srgb[3]) * 255,
-    ];
-  }
-  const rgb = /^rgba?\(([\d.]+),?\s*([\d.]+),?\s*([\d.]+)/.exec(value);
-  if (!rgb) {
-    throw new Error(`Unsupported color format: ${value}`);
-  }
-  return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
-}
-
-/** WCAG 2.2 relative luminance. */
-function luminance([r, g, b]: Rgb): number {
-  const [lr, lg, lb] = [r, g, b].map(channel => {
-    const c = channel / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
-}
-
-/** WCAG contrast ratio (1–21) between two computed colors. */
-function contrastRatio(foreground: string, background: string): number {
-  const [light, dark] = [
-    luminance(parseColor(foreground)),
-    luminance(parseColor(background)),
-  ].sort((a, b) => b - a);
-  return (light + 0.05) / (dark + 0.05);
-}
-
-/** First non-transparent background of the element or its ancestors. */
-function effectiveBackground(element: Element): string {
-  for (let el: Element | null = element; el; el = el.parentElement) {
-    const background = getComputedStyle(el).backgroundColor;
-    if (background !== 'rgba(0, 0, 0, 0)' && background !== 'transparent') {
-      return background;
-    }
-  }
-  return 'rgb(255, 255, 255)';
 }
 
 @Component({

@@ -38,11 +38,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { Component, Input } from '@angular/core';
-import {
-  IResult,
-  StatusOfTestrun,
-  TestrunStatus,
-} from '../../model/testrun-status';
+import { IResult, TestrunStatus } from '../../model/testrun-status';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { SimpleDialogComponent } from '../../components/simple-dialog/simple-dialog.component';
 import { SpinnerComponent } from '../../components/spinner/spinner.component';
@@ -64,7 +60,6 @@ import {
 } from '../../store/selectors';
 import { TestrunStore } from './testrun.store';
 import { setIsStopTestrun, setTestrunStatus } from '../../store/actions';
-import { By } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { NotificationService } from '../../services/notification.service';
 import { Profile } from '../../model/profile';
@@ -930,43 +925,6 @@ describe('TestrunComponent', () => {
       });
     });
 
-    describe('test results table', () => {
-      // Testrun stops the running tests while it is cancelling or stopping.
-      const STOPPING: TestrunStatus = {
-        ...MOCK_PROGRESS_DATA_CANCELLING,
-        status: StatusOfTestrun.Stopping,
-      };
-
-      /** Whether the page tells the table that tests are still running. */
-      const getTestsRunning = (): boolean =>
-        (
-          fixture.debugElement.query(By.directive(FakeProgressTableComponent))
-            .componentInstance as FakeProgressTableComponent
-        ).testsRunning;
-
-      (
-        [
-          [MOCK_PROGRESS_DATA_IN_PROGRESS, true],
-          [MOCK_PROGRESS_DATA_CANCELLING, true],
-          [STOPPING, true],
-          [MOCK_PROGRESS_DATA_CANCELLED, false],
-          [MOCK_PROGRESS_DATA_COMPLIANT, false],
-          [MOCK_PROGRESS_DATA_PROCEED, false],
-        ] as const
-      ).forEach(([systemStatus, testsRunning]) => {
-        it(`should tell the table that tests are ${testsRunning ? 'still' : 'no longer'} running while "${systemStatus.status}"`, () => {
-          testRunServiceMock.testrunInProgress.and.returnValue(
-            systemStatus.status === StatusOfTestrun.InProgress
-          );
-          store.overrideSelector(selectSystemStatus, systemStatus);
-          store.overrideSelector(selectHasDevices, true);
-          fixture.detectChanges();
-
-          expect(getTestsRunning()).toBe(testsRunning);
-        });
-      });
-    });
-
     describe('stopping Testrun from the "Stop Testrun?" dialog (WCAG 2.4.3, 3.2.2)', () => {
       const focusManager = new FocusManagerService();
       let sidebarActionsButton: HTMLButtonElement;
@@ -1308,8 +1266,6 @@ class FakeProgressStatusCardComponent {
 })
 class FakeProgressTableComponent {
   @Input() dataSource!: IResult[] | undefined;
-  @Input() testsRunning!: boolean;
-  @Input() stepsToResolveCount!: number;
 }
 
 @Component({
