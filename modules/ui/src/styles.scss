@@ -370,26 +370,45 @@ body:has(app-help-tip) .app-toolbar-button.app-toolbar-button-help-tips {
 }
 
 .log-level-select-panel.mat-mdc-select-panel {
+  min-width: min(216px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
   max-height: 304px;
 
   .mat-mdc-option {
     box-sizing: border-box;
     min-height: 56px;
+    height: auto;
     padding-top: 8px;
     padding-bottom: 8px;
+  }
+
+  .mdc-list-item__primary-text {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
 .timeout-select-panel.mat-mdc-select-panel {
+  min-width: min(152px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
   max-height: 304px;
-  min-width: 152px;
+
+  .mat-mdc-option {
+    box-sizing: border-box;
+    min-height: 48px;
+    height: auto;
+  }
 
   .mdc-list-item__primary-text {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 4px 12px;
+    min-width: 0;
     width: 100%;
+    white-space: normal;
   }
 }
 
@@ -473,6 +492,7 @@ body #main {
 
 .test-modules-info-tooltip.mdc-tooltip--multiline .mat-mdc-tooltip-surface {
   max-width: 200px;
+  max-height: calc(100vh - 16px);
   text-align: left !important;
 }
 

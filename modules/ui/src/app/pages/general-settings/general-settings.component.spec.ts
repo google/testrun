@@ -924,7 +924,7 @@ describe('GeneralSettingsComponent', () => {
       );
     });
 
-    it('should display a confirmation snack bar once the save succeeds', () => {
+    it('should display a persistent confirmation snack bar once the save succeeds', () => {
       pressSave();
 
       expect(mockSnackBar.open)
@@ -938,6 +938,7 @@ describe('GeneralSettingsComponent', () => {
         'OK',
         jasmine.objectContaining({
           horizontalPosition: 'center',
+          duration: 0,
           politeness: 'off',
         })
       );
