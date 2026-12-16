@@ -33,6 +33,7 @@ import { ChangeDetectorRef, Component, Input } from '@angular/core';
 import SpyObj = jasmine.SpyObj;
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { provideMockStore } from '@ngrx/store/testing';
 import { LoaderService } from '../../services/loader.service';
@@ -66,6 +67,7 @@ describe('GeneralSettingsComponent', () => {
   let mockTestRunService: SpyObj<TestRunService>;
   let mockSettingsStore: SpyObj<GeneralSettingsStore>;
   let mockLiveAnnouncer: SpyObj<LiveAnnouncer>;
+  let mockSnackBar: SpyObj<MatSnackBar>;
 
   beforeEach(async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -92,6 +94,7 @@ describe('GeneralSettingsComponent', () => {
       'clear',
     ]);
     mockLiveAnnouncer.announce.and.resolveTo();
+    mockSnackBar = jasmine.createSpyObj<MatSnackBar>('MatSnackBar', ['open']);
 
     await TestBed.configureTestingModule({
       providers: [
@@ -99,6 +102,7 @@ describe('GeneralSettingsComponent', () => {
         { provide: TestRunService, useValue: mockTestRunService },
         { provide: GeneralSettingsStore, useValue: mockSettingsStore },
         { provide: LiveAnnouncer, useValue: mockLiveAnnouncer },
+        { provide: MatSnackBar, useValue: mockSnackBar },
         provideMockStore(),
       ],
       imports: [
@@ -129,6 +133,9 @@ describe('GeneralSettingsComponent', () => {
 
     TestBed.overrideProvider(GeneralSettingsStore, {
       useValue: mockSettingsStore,
+    });
+    TestBed.overrideProvider(MatSnackBar, {
+      useValue: mockSnackBar,
     });
 
     fixture = TestBed.createComponent(GeneralSettingsComponent);
@@ -215,6 +222,7 @@ describe('GeneralSettingsComponent', () => {
         },
         log_level: 'INFO',
         monitor_period: 600,
+        test_modules: {},
       };
 
       component.deviceControl.setValue({
@@ -244,6 +252,30 @@ describe('GeneralSettingsComponent', () => {
       expect(args[0].config).toEqual(expectedResult);
       expect(component.settingForm.invalid).toBeFalse();
       expect(mockSettingsStore.updateSystemConfig).toHaveBeenCalled();
+    });
+
+    it('should include only non-default test module overrides when saving', () => {
+      component.deviceControl.setValue({
+        key: 'mockDeviceKey',
+        value: 'mockDeviceValue',
+      });
+      component.internetControl.setValue({
+        key: '',
+        value: 'defaultValue',
+      });
+      component.logLevel.setValue({ key: 'INFO', value: '' });
+      component.monitorPeriod.setValue({ key: '600', value: '' });
+      component.testModulesControl.get(['tls', 'log_level'])?.setValue('DEBUG');
+      component.testModulesControl.get(['ntp', 'timeout'])?.setValue(120);
+
+      component.saveSetting();
+
+      const args = mockSettingsStore.updateSystemConfig.calls.argsFor(0);
+      // @ts-expect-error config is in object
+      expect(args[0].config.test_modules).toEqual({
+        tls: { log_level: 'DEBUG' },
+        ntp: { timeout: 120 },
+      });
     });
   });
 
@@ -450,6 +482,26 @@ describe('GeneralSettingsComponent', () => {
       expect(internetSelect.getAttribute('aria-describedby')).toEqual(
         'internet-description'
       );
+    });
+  });
+
+  describe('Test modules section', () => {
+    it('should render between Monitoring Time and Google analytics', () => {
+      const inputs = compiled.querySelector('.setting-drawer-content-inputs');
+      const children = Array.from(inputs?.children ?? []);
+      const monitoringIdx = children.findIndex(
+        el => el.getAttribute('key') === 'monitoring-period'
+      );
+      const testModulesIdx = children.findIndex(
+        el => el.tagName.toLowerCase() === 'app-test-modules-settings'
+      );
+      const analyticsIdx = children.findIndex(el =>
+        el.textContent?.includes('Google analytics')
+      );
+
+      expect(monitoringIdx).toBeGreaterThan(-1);
+      expect(testModulesIdx).toBeGreaterThan(monitoringIdx);
+      expect(analyticsIdx).toBeGreaterThan(testModulesIdx);
     });
   });
 
@@ -869,6 +921,25 @@ describe('GeneralSettingsComponent', () => {
       expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
         'General settings saved.',
         'polite'
+      );
+    });
+
+    it('should display a confirmation snack bar once the save succeeds', () => {
+      pressSave();
+
+      expect(mockSnackBar.open)
+        .withContext('the settings are still being saved')
+        .not.toHaveBeenCalled();
+
+      completeSave();
+
+      expect(mockSnackBar.open).toHaveBeenCalledOnceWith(
+        'General settings saved.',
+        'OK',
+        jasmine.objectContaining({
+          horizontalPosition: 'center',
+          politeness: 'off',
+        })
       );
     });
 

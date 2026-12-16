@@ -1,0 +1,247 @@
+<!--
+Copyright 2026 Google LLC
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+<div class="label-column">
+  <div class="heading-row">
+    <h3
+      #sectionHeading
+      class="setting-form-label"
+      id="test-modules-heading"
+      tabindex="-1">
+      Test Modules Configuration
+    </h3>
+    <span class="new-badge">New</span>
+  </div>
+  <p class="setting-label-description" id="test-modules-description">
+    Log level and timeout for each test module.<br />
+    These values replace the ones in
+    <code class="inline-code">system.json</code>.
+  </p>
+  <div class="reset-all-row">
+    <button
+      mat-button
+      type="button"
+      color="primary"
+      class="reset-all-button"
+      [disabled]="!hasAnyNonDefault || isDisabled"
+      (click)="resetAllToDefaults($event.currentTarget)">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">
+        restart_alt
+      </mat-icon>
+      Reset to defaults
+    </button>
+    <!-- Sibling (not nested) so the tooltip stays reachable while reset is disabled. -->
+    <button
+      mat-icon-button
+      type="button"
+      class="reset-info-button"
+      [matTooltip]="resetAllTooltip"
+      matTooltipPosition="below"
+      matTooltipClass="test-modules-info-tooltip"
+      aria-label="About Reset to defaults">
+      <mat-icon
+        class="info-icon"
+        fontSet="material-symbols-outlined"
+        aria-hidden="true">
+        info
+      </mat-icon>
+    </button>
+  </div>
+</div>
+
+<div class="table-card" [formGroup]="testModulesForm()">
+  <div class="table-scroll">
+    <table
+      class="modules-table"
+      aria-labelledby="test-modules-heading"
+      aria-describedby="test-modules-description">
+      <thead>
+        <tr>
+          <th scope="col" class="module-header">Module</th>
+          <th scope="col" class="log-level-header">
+            <span class="header-label">
+              Log level
+              <button
+                mat-icon-button
+                type="button"
+                class="help-button"
+                [matTooltip]="logLevelTooltip"
+                matTooltipPosition="above"
+                aria-label="About test module log level">
+                <mat-icon
+                  fontSet="material-symbols-outlined"
+                  aria-hidden="true">
+                  help
+                </mat-icon>
+              </button>
+            </span>
+          </th>
+          <th scope="col" class="timeout-header">
+            <span class="header-label">
+              Timeout
+              <button
+                mat-icon-button
+                type="button"
+                class="help-button"
+                [matTooltip]="timeoutTooltip"
+                matTooltipPosition="above"
+                aria-label="About test module timeout">
+                <mat-icon
+                  fontSet="material-symbols-outlined"
+                  aria-hidden="true">
+                  help
+                </mat-icon>
+              </button>
+            </span>
+          </th>
+          <th scope="col" class="status-header">
+            <span class="visually-hidden">Status</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (mod of modules; track mod.name) {
+          @let selectedLogLevel = getLogLevelValue(mod);
+          @let selectedLogDesc = getLogLevelDescription(selectedLogLevel);
+          <tr
+            class="module-row"
+            [class.edited]="isModuleEdited(mod)"
+            [formGroupName]="mod.name">
+            <th scope="row" class="module-cell">
+              <p class="module-name">{{ mod.name }}</p>
+              <p class="module-description">{{ mod.description }}</p>
+            </th>
+            <td class="control-cell-wrapper">
+              <div class="control-cell">
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="setting-field module-select-field log-level-field">
+                  <mat-select
+                    #logSelect
+                    formControlName="log_level"
+                    panelWidth="auto"
+                    panelClass="log-level-select-panel"
+                    [aria-label]="mod.name + ' log level'">
+                    <mat-select-trigger>
+                      <span class="log-level-value">
+                        <span class="log-level-label">{{
+                          selectedLogLevel
+                        }}</span>
+                        @if (selectedLogDesc) {
+                          <span class="log-level-supporting">{{
+                            selectedLogDesc
+                          }}</span>
+                        }
+                      </span>
+                    </mat-select-trigger>
+                    @for (level of logLevelKeys(); track level) {
+                      @let levelDesc = getLogLevelDescription(level);
+                      <mat-option [value]="level">
+                        <span class="log-level-option">
+                          <span class="log-level-label">{{ level }}</span>
+                          @if (levelDesc) {
+                            <span class="log-level-supporting">{{
+                              levelDesc
+                            }}</span>
+                          }
+                        </span>
+                      </mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="reset-field-button"
+                  [disabled]="!isLogLevelNonDefault(mod) || isDisabled"
+                  [attr.aria-label]="
+                    'Reset ' + mod.name + ' log level to ' + mod.logLevel
+                  "
+                  [matTooltip]="
+                    'Reset ' + mod.name + ' log level to ' + mod.logLevel
+                  "
+                  (click)="resetLogLevel(mod, $event.currentTarget, logSelect)">
+                  <mat-icon
+                    fontSet="material-symbols-outlined"
+                    aria-hidden="true">
+                    restart_alt
+                  </mat-icon>
+                </button>
+              </div>
+            </td>
+            <td class="control-cell-wrapper">
+              <div class="control-cell">
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  floatLabel="always"
+                  class="setting-field module-select-field timeout-field">
+                  <mat-label>Timeout</mat-label>
+                  <mat-select
+                    #timeoutSelect
+                    formControlName="timeout"
+                    panelWidth="auto"
+                    panelClass="timeout-select-panel"
+                    hideSingleSelectionIndicator
+                    [aria-label]="mod.name + ' timeout in seconds'">
+                    <mat-select-trigger>{{
+                      getTimeoutValue(mod)
+                    }}</mat-select-trigger>
+                    @for (option of getTimeoutOptions(mod); track option) {
+                      <mat-option [value]="option">
+                        <span class="timeout-option-label"
+                          >{{ option }} sec</span
+                        >
+                        @if (getTimeoutOptionTag(mod, option); as tag) {
+                          <span class="timeout-option-tag">{{ tag }}</span>
+                        }
+                      </mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="reset-field-button"
+                  [disabled]="!isTimeoutNonDefault(mod) || isDisabled"
+                  [attr.aria-label]="
+                    'Reset ' + mod.name + ' timeout to ' + mod.timeout + ' sec'
+                  "
+                  [matTooltip]="
+                    'Reset ' + mod.name + ' timeout to ' + mod.timeout + ' sec'
+                  "
+                  (click)="
+                    resetTimeout(mod, $event.currentTarget, timeoutSelect)
+                  ">
+                  <mat-icon
+                    fontSet="material-symbols-outlined"
+                    aria-hidden="true">
+                    restart_alt
+                  </mat-icon>
+                </button>
+              </div>
+            </td>
+            <td class="status-cell">
+              @if (isModuleEdited(mod)) {
+                <span class="edited-indicator">Edited</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

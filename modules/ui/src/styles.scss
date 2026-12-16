@@ -369,6 +369,30 @@ body:has(app-help-tip) .app-toolbar-button.app-toolbar-button-help-tips {
   --mat-form-field-outlined-disabled-label-text-color: rgba(0, 0, 0, 0.58);
 }
 
+.log-level-select-panel.mat-mdc-select-panel {
+  max-height: 304px;
+
+  .mat-mdc-option {
+    box-sizing: border-box;
+    min-height: 56px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+
+.timeout-select-panel.mat-mdc-select-panel {
+  max-height: 304px;
+  min-width: 152px;
+
+  .mdc-list-item__primary-text {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+  }
+}
+
 .snack-bar-info.mat-mdc-snack-bar-container .mdc-snackbar__surface {
   max-width: 780px;
 }
@@ -445,6 +469,11 @@ body #main {
 
 .mdc-tooltip--multiline .mat-mdc-tooltip-surface {
   text-align: center !important;
+}
+
+.test-modules-info-tooltip.mdc-tooltip--multiline .mat-mdc-tooltip-surface {
+  max-width: 200px;
+  text-align: left !important;
 }
 
 @media (max-width: 1110px) {

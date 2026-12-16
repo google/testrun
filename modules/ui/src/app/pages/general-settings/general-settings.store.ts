@@ -22,6 +22,9 @@ import {
   SettingOption,
   SystemConfig,
   SystemInterfaces,
+  SystemTestModuleConfig,
+  SystemTestModulesConfig,
+  TestModuleSettingDefault,
 } from '../../model/setting';
 import { exhaustMap, switchMap, Observable, skip, take } from 'rxjs';
 import { tap, withLatestFrom } from 'rxjs/operators';
@@ -68,6 +71,100 @@ export const MONITORING_PERIOD = {
   560: '',
   600: 'Very slow device',
 };
+
+// Defaults match modules/test/*/conf/module_config.json (and DEFAULT_LOG_LEVEL
+// in docker_module.py); min/max enforce the UI timeout boundaries per module.
+export const TEST_MODULE_DEFAULTS: readonly TestModuleSettingDefault[] = [
+  {
+    name: 'connection',
+    description: 'Layer 2/3 connectivity, DHCP and IP addressing',
+    logLevel: 'INFO',
+    timeout: 1800,
+    minTimeout: 500,
+    maxTimeout: 2400,
+  },
+  {
+    name: 'dns',
+    description: 'DNS server usage and name resolution',
+    logLevel: 'INFO',
+    timeout: 30,
+    minTimeout: 10,
+    maxTimeout: 180,
+  },
+  {
+    name: 'ntp',
+    description: 'Network time synchronization',
+    logLevel: 'INFO',
+    timeout: 90,
+    minTimeout: 20,
+    maxTimeout: 180,
+  },
+  {
+    name: 'protocol',
+    description: 'BACnet and Modbus protocol support',
+    logLevel: 'INFO',
+    timeout: 300,
+    minTimeout: 30,
+    maxTimeout: 600,
+  },
+  {
+    name: 'services',
+    description: 'Open ports and running network services',
+    logLevel: 'INFO',
+    timeout: 1200,
+    minTimeout: 200,
+    maxTimeout: 1800,
+  },
+  {
+    name: 'tls',
+    description: 'TLS versions and certificate validation',
+    logLevel: 'INFO',
+    timeout: 540,
+    minTimeout: 100,
+    maxTimeout: 900,
+  },
+];
+
+// Per-module timeout presets (seconds): 10s steps below 100 and 100s steps
+// from 100 upward, always including exact min, default, and max.
+export const TEST_MODULE_BASE_TIMEOUT_OPTIONS: ReadonlyMap<
+  string,
+  readonly number[]
+> = new Map(
+  TEST_MODULE_DEFAULTS.map(mod => {
+    const values = new Set<number>([
+      mod.minTimeout,
+      mod.timeout,
+      mod.maxTimeout,
+    ]);
+    let value = mod.minTimeout;
+    while (value <= mod.maxTimeout) {
+      values.add(value);
+      const step = value < 100 ? 10 : 100;
+      value = Math.floor(value / step) * step + step;
+    }
+    return [mod.name, Array.from(values).sort((a, b) => a - b)];
+  })
+);
+
+export function isValidModuleTimeout(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+export function resolveModuleLogLevel(
+  saved: string | undefined,
+  fallback: string
+): string {
+  const logLevels: { [key: string]: string } = LOG_LEVELS;
+  return saved && logLevels[saved] !== undefined ? saved : fallback;
+}
+
+export function resolveModuleTimeout(
+  saved: number | undefined,
+  fallback: number
+): number {
+  return isValidModuleTimeout(saved) ? saved : fallback;
+}
 @Injectable()
 export class GeneralSettingsStore extends ComponentStore<SettingsComponentState> {
   private testRunService = inject(TestRunService);
@@ -175,18 +272,20 @@ export class GeneralSettingsStore extends ComponentStore<SettingsComponentState>
     return trigger$.pipe(
       withLatestFrom(this.systemConfig$),
       exhaustMap(([trigger, currentConfig]) => {
-        return this.testRunService
-          .createSystemConfig({ ...currentConfig, ...trigger.config })
-          .pipe(
-            tap(() => {
-              this.store.dispatch(
-                AppActions.fetchSystemConfigSuccess({
-                  systemConfig: { ...currentConfig, ...trigger.config },
-                })
-              );
-              trigger.onSystemConfigUpdate();
-            })
-          );
+        const mergedConfig = this.mergeSystemConfig(
+          currentConfig,
+          trigger.config
+        );
+        return this.testRunService.createSystemConfig(mergedConfig).pipe(
+          tap(() => {
+            this.store.dispatch(
+              AppActions.fetchSystemConfigSuccess({
+                systemConfig: mergedConfig,
+              })
+            );
+            trigger.onSystemConfigUpdate();
+          })
+        );
       })
     );
   });
@@ -242,6 +341,7 @@ export class GeneralSettingsStore extends ComponentStore<SettingsComponentState>
               MONITORING_PERIOD,
               formGroup
             );
+            this.setDefaultTestModulesValues(config.test_modules, formGroup);
           })
         )
       )
@@ -340,6 +440,75 @@ export class GeneralSettingsStore extends ComponentStore<SettingsComponentState>
       options,
       formGroup.get(FormKey.MONITOR_PERIOD) as FormControl
     );
+  }
+
+  private mergeSystemConfig(
+    currentConfig: SystemConfig,
+    nextConfig: SystemConfig
+  ): SystemConfig {
+    const merged: SystemConfig = { ...currentConfig, ...nextConfig };
+    if (nextConfig.test_modules === undefined) {
+      return merged;
+    }
+
+    const managedNames = new Set(TEST_MODULE_DEFAULTS.map(m => m.name));
+    const mergedModules: SystemTestModulesConfig = {};
+    for (const [name, entry] of Object.entries(
+      currentConfig.test_modules ?? {}
+    )) {
+      if (!managedNames.has(name)) {
+        mergedModules[name] = entry;
+      }
+    }
+
+    for (const mod of TEST_MODULE_DEFAULTS) {
+      const existing = currentConfig.test_modules?.[mod.name];
+      const rest: Record<string, unknown> = existing ? { ...existing } : {};
+      delete rest['log_level'];
+      delete rest['timeout'];
+      const updated: SystemTestModuleConfig = {
+        ...rest,
+        ...nextConfig.test_modules[mod.name],
+      };
+      if (Object.keys(updated).length > 0) {
+        mergedModules[mod.name] = updated;
+      }
+    }
+
+    if (
+      Object.keys(mergedModules).length > 0 ||
+      currentConfig.test_modules !== undefined
+    ) {
+      // Explicit `{}` is required when clearing saved overrides because
+      // session.set_config merges updates via dict.update().
+      merged.test_modules = mergedModules;
+    } else {
+      delete merged.test_modules;
+    }
+    return merged;
+  }
+
+  private setDefaultTestModulesValues(
+    testModules: SystemTestModulesConfig | undefined,
+    formGroup: FormGroup
+  ): void {
+    const modulesGroup = formGroup.get(
+      FormKey.TEST_MODULES
+    ) as FormGroup | null;
+    if (!modulesGroup) {
+      return;
+    }
+    for (const mod of TEST_MODULE_DEFAULTS) {
+      const moduleGroup = modulesGroup.get(mod.name) as FormGroup | null;
+      if (!moduleGroup) {
+        continue;
+      }
+      const saved = testModules?.[mod.name];
+      moduleGroup.setValue({
+        log_level: resolveModuleLogLevel(saved?.log_level, mod.logLevel),
+        timeout: resolveModuleTimeout(saved?.timeout, mod.timeout),
+      });
+    }
   }
 
   private disableInternetInterface(formGroup: FormGroup) {

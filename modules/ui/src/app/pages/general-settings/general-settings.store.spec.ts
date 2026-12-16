@@ -16,6 +16,7 @@
 import {
   LOG_LEVELS,
   MONITORING_PERIOD,
+  TEST_MODULE_DEFAULTS,
   GeneralSettingsStore,
 } from './general-settings.store';
 import { TestRunService } from '../../services/test-run.service';
@@ -230,6 +231,73 @@ describe('GeneralSettingsStore', () => {
         settingsStore.updateSystemConfig(of(effectParams));
         expect(spyOnSystemConfigUpdate).toHaveBeenCalled();
       });
+
+      it('should omit test_modules when empty and not previously set', () => {
+        settingsStore.updateSystemConfig(
+          of({
+            onSystemConfigUpdate: () => {},
+            config: { network: {}, test_modules: {} },
+          })
+        );
+
+        expect(mockService.createSystemConfig).toHaveBeenCalledWith({
+          network: {},
+        });
+      });
+
+      it('should send empty test_modules when clearing previously saved overrides', () => {
+        store.overrideSelector(selectSystemConfig, {
+          network: {},
+          test_modules: { connection: { log_level: 'DEBUG' } },
+        });
+        store.refreshState();
+
+        settingsStore.updateSystemConfig(
+          of({
+            onSystemConfigUpdate: () => {},
+            config: { network: {}, test_modules: {} },
+          })
+        );
+
+        expect(mockService.createSystemConfig).toHaveBeenCalledWith({
+          network: {},
+          test_modules: {},
+        });
+      });
+
+      it('should preserve unmanaged modules and extra properties when saving overrides', () => {
+        store.overrideSelector(selectSystemConfig, {
+          network: {},
+          test_modules: {
+            connection: {
+              log_level: 'DEBUG',
+              timeout: 500,
+              ...({ custom: true } as Record<string, unknown>),
+            },
+            baseline: { timeout: 45 },
+          },
+        });
+        store.refreshState();
+
+        settingsStore.updateSystemConfig(
+          of({
+            onSystemConfigUpdate: () => {},
+            config: {
+              network: {},
+              test_modules: { dns: { log_level: 'WARNING' } },
+            },
+          })
+        );
+
+        expect(mockService.createSystemConfig).toHaveBeenCalledWith({
+          network: {},
+          test_modules: {
+            baseline: { timeout: 45 },
+            connection: { custom: true } as Record<string, unknown>,
+            dns: { log_level: 'WARNING' },
+          },
+        });
+      });
     });
 
     describe('setDefaultFormValues', () => {
@@ -328,6 +396,51 @@ describe('GeneralSettingsStore', () => {
           ).toEqual({
             key: '300',
             value: 'Optimal',
+          });
+        });
+      });
+
+      describe('for test_modules', () => {
+        it('should apply valid saved overrides and fall back to defaults otherwise', () => {
+          store.overrideSelector(selectSystemConfig, {
+            network: {},
+            test_modules: {
+              connection: { log_level: 'DEBUG', timeout: 500 },
+              dns: { log_level: 'INVALID', timeout: -10 },
+            },
+          });
+          store.refreshState();
+
+          const moduleControls: Record<
+            string,
+            ReturnType<FormBuilder['group']>
+          > = {};
+          for (const mod of TEST_MODULE_DEFAULTS) {
+            moduleControls[mod.name] = fb.group({
+              log_level: [''],
+              timeout: [0],
+            });
+          }
+          const form = fb.group({
+            device_intf: [''],
+            internet_intf: [''],
+            log_level: [''],
+            monitor_period: [''],
+            test_modules: fb.group(moduleControls),
+          });
+
+          settingsStore.setDefaultFormValues(form);
+
+          expect(form.get([FormKey.TEST_MODULES, 'connection'])?.value).toEqual(
+            { log_level: 'DEBUG', timeout: 500 }
+          );
+          expect(form.get([FormKey.TEST_MODULES, 'dns'])?.value).toEqual({
+            log_level: 'INFO',
+            timeout: 30,
+          });
+          expect(form.get([FormKey.TEST_MODULES, 'tls'])?.value).toEqual({
+            log_level: 'INFO',
+            timeout: 540,
           });
         });
       });

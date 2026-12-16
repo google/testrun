@@ -105,6 +105,12 @@ limitations under the License.
           [options]="vm.monitoringPeriodOptions">
         </app-settings-dropdown>
         <mat-divider></mat-divider>
+        <app-test-modules-settings
+          [testModulesForm]="testModulesControl"
+          [savedTestModules]="vm.systemConfig.test_modules"
+          [logLevelOptions]="vm.logLevelOptions">
+        </app-test-modules-settings>
+        <mat-divider></mat-divider>
         <ng-container
           *ngTemplateOutlet="
             section;
