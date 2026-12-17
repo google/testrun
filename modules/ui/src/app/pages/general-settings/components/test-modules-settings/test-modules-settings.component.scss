@@ -18,6 +18,7 @@
 
 $edited-bar-width: 4px;
 $stack-breakpoint: 1120px;
+$table-stack-breakpoint: 828px;
 $ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
 :host {
@@ -68,8 +69,10 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 20px;
+  box-sizing: border-box;
+  min-height: 20px;
   padding: 0 4px;
+  border: 1px solid transparent;
   border-radius: 4px;
   background-color: colors.$primary-container;
   color: colors.$primary;
@@ -89,10 +92,12 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
 .inline-code {
   display: inline-block;
+  box-sizing: border-box;
   font-family: inherit;
   font-size: 13px;
   line-height: 20px;
   padding: 0 6px;
+  border: 1px solid transparent;
   border-radius: 4px;
   background-color: colors.$surface-container;
   color: colors.$on-surface;
@@ -100,6 +105,7 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
 .reset-all-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   margin-top: 16px;
 }
@@ -114,7 +120,6 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
 .reset-info-button {
   margin-left: 2px;
-  cursor: default;
 }
 
 .info-icon {
@@ -126,7 +131,8 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
 .table-card {
   grid-column: 2 / 4;
-  border: 1px solid colors.$outline-variant;
+  min-width: 0;
+  border: 1px solid colors.$outline;
   border-radius: variables.$corner-large;
   background-color: colors.$surface;
   padding-bottom: 11px;
@@ -147,7 +153,7 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   thead th {
     background-color: colors.$surface-container;
-    border-bottom: 1px solid colors.$outline-variant;
+    border-bottom: 1px solid colors.$outline;
     height: 40px;
     text-align: left;
     font-size: 14px;
@@ -200,16 +206,32 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
   }
 
   &.edited .module-cell {
-    box-shadow: inset $edited-bar-width 0 0 0 colors.$primary;
+    border-left-color: colors.$primary;
+
+    @media (forced-colors: active) {
+      border-left-width: $edited-bar-width;
+      padding-left: 20px - $edited-bar-width;
+    }
   }
 
   .module-cell {
     text-align: left;
     font-weight: 400;
-    padding-left: 20px;
+    padding-left: 20px - $edited-bar-width;
     padding-top: 16px;
-    box-shadow: inset 0 0 0 0 colors.$primary;
-    transition: box-shadow 200ms $ease-standard;
+    border-left: $edited-bar-width solid transparent;
+    transition: border-left-color 200ms $ease-standard;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+
+    // Forced-colors mode replaces transparent borders with CanvasText, so
+    // collapse the border on unedited rows and restore padding to avoid shift.
+    @media (forced-colors: active) {
+      border-left-width: 0;
+      padding-left: 20px;
+    }
   }
 
   .status-cell {
@@ -233,6 +255,10 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
   color: colors.$on-surface-variant;
 }
 
+.stacked-field-label {
+  display: none;
+}
+
 .control-cell {
   display: flex;
   align-items: flex-start;
@@ -242,17 +268,25 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
 .module-select-field {
   flex: 0 0 auto;
   --mat-form-field-outlined-focus-label-text-color: #{colors.$primary};
+
+  ::ng-deep .mat-mdc-select-value,
+  ::ng-deep .mat-mdc-select-value-text {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+
+  ::ng-deep .mat-mdc-form-field-infix {
+    min-height: 56px;
+    height: auto;
+    display: flex;
+    align-items: center;
+  }
 }
 
 .log-level-field {
   width: 216px;
   --mat-form-field-container-vertical-padding: 8px;
-
-  ::ng-deep .mat-mdc-form-field-infix {
-    min-height: 56px;
-    display: flex;
-    align-items: center;
-  }
 
   &.mat-form-field-disabled {
     .log-level-label,
@@ -280,9 +314,8 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
   line-height: 24px;
   font-weight: 400;
   color: colors.$on-surface-variant;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 // #444746 keeps >= 4.5:1 contrast on white, #f0f4f9, and #c2e7ff (WCAG 1.4.3).
@@ -292,9 +325,8 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
   line-height: 16px;
   letter-spacing: 0.1px;
   color: colors.$on-surface-variant;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .timeout-field {
@@ -305,7 +337,8 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
   font-family: variables.$font-text;
   font-size: 16px;
   line-height: 24px;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .timeout-option-tag {
@@ -313,7 +346,8 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
   font-size: 14px;
   line-height: 20px;
   color: colors.$on-surface-variant;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .reset-field-button {
@@ -339,5 +373,157 @@ $ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   .label-column {
     padding-top: 0;
+  }
+}
+
+// Below the table's minimum width, stack each module row into a single-column
+// card so controls and the Edited indicator stay visible without horizontal
+// scrolling at 200% and 400% zoom (WCAG 1.4.4, 1.4.10, 2.1.1).
+@container test-modules-settings (width < #{$table-stack-breakpoint}) {
+  .table-card {
+    padding-bottom: 0;
+  }
+
+  .modules-table {
+    display: block;
+    min-width: 0;
+
+    thead,
+    tbody {
+      display: block;
+    }
+
+    thead tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 12px;
+      padding: 4px 12px;
+      background-color: colors.$surface-container;
+      border-bottom: 1px solid colors.$outline;
+    }
+
+    thead th {
+      display: block;
+      width: auto;
+      min-width: 0;
+      height: auto;
+      padding: 0;
+      border-bottom: 0;
+      background-color: transparent;
+      white-space: normal;
+
+      &:first-child,
+      &:last-child {
+        padding: 0;
+      }
+    }
+
+    .module-header,
+    .status-header {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+
+  .header-label {
+    flex-wrap: wrap;
+  }
+
+  .module-row {
+    display: block;
+    padding: 12px 12px 12px (16px - $edited-bar-width);
+    border-left: $edited-bar-width solid transparent;
+    border-bottom: 1px solid colors.$outline;
+    transition: border-left-color 200ms $ease-standard;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+
+    @media (forced-colors: active) {
+      border-left-width: 0;
+      padding-left: 16px;
+    }
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    &.edited {
+      border-left-color: colors.$primary;
+
+      @media (forced-colors: active) {
+        border-left-width: $edited-bar-width;
+        padding-left: 16px - $edited-bar-width;
+      }
+
+      .module-cell {
+        border-left-width: 0;
+        padding-left: 0;
+      }
+    }
+
+    th,
+    td {
+      display: block;
+      padding: 0;
+    }
+
+    .module-cell {
+      padding: 0 0 12px;
+      border-left-width: 0;
+    }
+
+    .control-cell-wrapper + .control-cell-wrapper {
+      margin-top: 12px;
+    }
+
+    &:not(.edited) .status-cell {
+      display: none;
+    }
+
+    .status-cell {
+      padding: 8px 0 0;
+    }
+  }
+
+  .module-name,
+  .module-description,
+  .edited-indicator {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .stacked-field-label {
+    display: block;
+    margin: 0 0 4px;
+    font-size: 12px;
+    line-height: 16px;
+    color: colors.$on-surface-variant;
+  }
+
+  .control-cell {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .log-level-field,
+  .timeout-field {
+    flex: 1 1 160px;
+    width: 100%;
+    min-width: 0;
+    max-width: 280px;
+  }
+
+  .reset-field-button {
+    margin-top: 0;
   }
 }

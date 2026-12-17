@@ -70,9 +70,12 @@ limitations under the License.
       <thead>
         <tr>
           <th scope="col" class="module-header">Module</th>
-          <th scope="col" class="log-level-header">
+          <th
+            scope="col"
+            class="log-level-header"
+            aria-labelledby="test-modules-log-level-col">
             <span class="header-label">
-              Log level
+              <span id="test-modules-log-level-col">Log level</span>
               <button
                 mat-icon-button
                 type="button"
@@ -88,9 +91,12 @@ limitations under the License.
               </button>
             </span>
           </th>
-          <th scope="col" class="timeout-header">
+          <th
+            scope="col"
+            class="timeout-header"
+            aria-labelledby="test-modules-timeout-col">
             <span class="header-label">
-              Timeout
+              <span id="test-modules-timeout-col">Timeout</span>
               <button
                 mat-icon-button
                 type="button"
@@ -124,6 +130,9 @@ limitations under the License.
               <p class="module-description">{{ mod.description }}</p>
             </th>
             <td class="control-cell-wrapper">
+              <span class="stacked-field-label" aria-hidden="true">
+                Log level
+              </span>
               <div class="control-cell">
                 <mat-form-field
                   appearance="outline"
@@ -132,9 +141,10 @@ limitations under the License.
                   <mat-select
                     #logSelect
                     formControlName="log_level"
-                    panelWidth="auto"
+                    [panelWidth]="null"
                     panelClass="log-level-select-panel"
-                    [aria-label]="mod.name + ' log level'">
+                    [aria-label]="'Log level for ' + mod.name"
+                    (selectionChange)="onModuleSelectionChange(mod)">
                     <mat-select-trigger>
                       <span class="log-level-value">
                         <span class="log-level-label">{{
@@ -193,13 +203,13 @@ limitations under the License.
                   <mat-select
                     #timeoutSelect
                     formControlName="timeout"
-                    panelWidth="auto"
+                    [panelWidth]="null"
                     panelClass="timeout-select-panel"
-                    hideSingleSelectionIndicator
-                    [aria-label]="mod.name + ' timeout in seconds'">
-                    <mat-select-trigger>{{
-                      getTimeoutValue(mod)
-                    }}</mat-select-trigger>
+                    [aria-label]="'Timeout for ' + mod.name + ' in seconds'"
+                    (selectionChange)="onModuleSelectionChange(mod)">
+                    <mat-select-trigger
+                      >{{ getTimeoutValue(mod) }} sec</mat-select-trigger
+                    >
                     @for (option of getTimeoutOptions(mod); track option) {
                       <mat-option [value]="option">
                         <span class="timeout-option-label"
