@@ -1,0 +1,343 @@
+/**
+ * Copyright 2026 Google LLC
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+@use 'colors';
+@use 'variables';
+
+$edited-bar-width: 4px;
+$stack-breakpoint: 1120px;
+$ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+:host {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.1fr;
+  column-gap: 46px;
+  row-gap: 16px;
+  padding: 20px 0;
+  font-family: variables.$font-text;
+  container-name: test-modules-settings;
+  container-type: inline-size;
+}
+
+.label-column {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 12px 16px 0;
+  color: colors.$on-surface-variant;
+}
+
+.heading-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setting-form-label {
+  margin: 0;
+  font-family: variables.$font-text;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: colors.$on-surface;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid colors.$black;
+    outline-offset: 2px;
+  }
+}
+
+.new-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background-color: colors.$primary-container;
+  color: colors.$primary;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.1px;
+}
+
+.setting-label-description {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+  color: colors.$on-surface-variant;
+}
+
+.inline-code {
+  display: inline-block;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background-color: colors.$surface-container;
+  color: colors.$on-surface;
+}
+
+.reset-all-row {
+  display: flex;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.reset-all-button {
+  margin-left: -12px;
+  font-family: variables.$font-text;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.reset-info-button {
+  margin-left: 2px;
+  cursor: default;
+}
+
+.info-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  line-height: 20px;
+}
+
+.table-card {
+  grid-column: 2 / 4;
+  border: 1px solid colors.$outline-variant;
+  border-radius: variables.$corner-large;
+  background-color: colors.$surface;
+  padding-bottom: 11px;
+  overflow: hidden;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.modules-table {
+  width: 100%;
+  min-width: 826px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+
+  thead th {
+    background-color: colors.$surface-container;
+    border-bottom: 1px solid colors.$outline-variant;
+    height: 40px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    color: colors.$on-surface-variant;
+    padding: 8px 0 8px 16px;
+    white-space: nowrap;
+
+    &:first-child {
+      padding-left: 20px;
+    }
+
+    &:last-child {
+      padding-right: 12px;
+    }
+  }
+}
+
+.module-header {
+  min-width: 240px;
+}
+
+.log-level-header {
+  width: 280px;
+}
+
+.timeout-header {
+  width: 216px;
+}
+
+.status-header {
+  width: 70px;
+}
+
+.header-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.help-button {
+  flex: 0 0 auto;
+}
+
+.module-row {
+  th,
+  td {
+    vertical-align: top;
+    padding: 14px 0 14px 16px;
+  }
+
+  &.edited .module-cell {
+    box-shadow: inset $edited-bar-width 0 0 0 colors.$primary;
+  }
+
+  .module-cell {
+    text-align: left;
+    font-weight: 400;
+    padding-left: 20px;
+    padding-top: 16px;
+    box-shadow: inset 0 0 0 0 colors.$primary;
+    transition: box-shadow 200ms $ease-standard;
+  }
+
+  .status-cell {
+    padding-right: 12px;
+    vertical-align: middle;
+  }
+}
+
+.module-name {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  color: colors.$on-surface;
+}
+
+.module-description {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: colors.$on-surface-variant;
+}
+
+.control-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.module-select-field {
+  flex: 0 0 auto;
+  --mat-form-field-outlined-focus-label-text-color: #{colors.$primary};
+}
+
+.log-level-field {
+  width: 216px;
+  --mat-form-field-container-vertical-padding: 8px;
+
+  ::ng-deep .mat-mdc-form-field-infix {
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+  }
+
+  &.mat-form-field-disabled {
+    .log-level-label,
+    .log-level-supporting {
+      color: rgba(0, 0, 0, 0.38);
+    }
+  }
+}
+
+.log-level-value {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.log-level-option {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.log-level-label {
+  font-family: variables.$font-text;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  color: colors.$on-surface-variant;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// #444746 keeps >= 4.5:1 contrast on white, #f0f4f9, and #c2e7ff (WCAG 1.4.3).
+.log-level-supporting {
+  font-family: variables.$font-text;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.1px;
+  color: colors.$on-surface-variant;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timeout-field {
+  width: 152px;
+}
+
+.timeout-option-label {
+  font-family: variables.$font-text;
+  font-size: 16px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.timeout-option-tag {
+  font-family: variables.$font-text;
+  font-size: 14px;
+  line-height: 20px;
+  color: colors.$on-surface-variant;
+  white-space: nowrap;
+}
+
+.reset-field-button {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+
+.edited-indicator {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  color: colors.$primary;
+  white-space: nowrap;
+}
+
+@container test-modules-settings (width < #{$stack-breakpoint}) {
+  .label-column,
+  .table-card {
+    grid-column: 1 / -1;
+  }
+
+  .label-column {
+    padding-top: 0;
+  }
+}

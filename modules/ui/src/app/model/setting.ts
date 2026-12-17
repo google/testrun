@@ -13,6 +13,49 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+export interface SystemTestModuleConfig {
+  log_level?: string;
+  timeout?: number;
+}
+
+export type SystemTestModulesConfig = {
+  [moduleName: string]: SystemTestModuleConfig;
+};
+
+export interface SystemTestModuleTimeoutSetting {
+  value: number;
+  default: number;
+  min: number;
+  max: number;
+}
+
+export interface SystemTestModuleLogLevelSetting {
+  value: string;
+  default: string;
+  options: string[];
+}
+
+export interface SystemTestModuleSettings {
+  display_name: string;
+  timeout: SystemTestModuleTimeoutSetting;
+  log_level: SystemTestModuleLogLevelSetting;
+}
+
+export interface SystemTestModulesResponse {
+  test_modules: {
+    [moduleName: string]: SystemTestModuleSettings;
+  };
+}
+
+export interface TestModuleSettingDefault {
+  name: string;
+  description: string;
+  logLevel: string;
+  timeout: number;
+  minTimeout: number;
+  maxTimeout: number;
+}
+
 export interface SystemConfig {
   network: {
     device_intf?: string;
@@ -21,6 +64,7 @@ export interface SystemConfig {
   log_level?: string;
   monitor_period?: number;
   single_intf?: boolean;
+  test_modules?: SystemTestModulesConfig;
 }
 
 export interface InterfacesValidation {
@@ -44,6 +88,7 @@ export enum FormKey {
   INTERNET = 'internet_intf',
   LOG_LEVEL = 'log_level',
   MONITOR_PERIOD = 'monitor_period',
+  TEST_MODULES = 'test_modules',
 }
 
 export type SystemInterfaces = {
