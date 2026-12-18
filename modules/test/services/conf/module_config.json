@@ -394,6 +394,71 @@
             }
           ]
         }
+      },
+      {
+        "name": "security.services.ssdp",
+        "test_description": "Check SSDP/UPnP UDP port 1900 is disabled",
+        "expected_behavior": "UDP port 1900 is closed and no SSDP/UPnP service is running on any port",
+        "config": {
+          "services": [
+            "ssdp",
+            "upnp"
+          ],
+          "ports": [
+            {
+              "number": 1900,
+              "type": "udp"
+            }
+          ]
+        },
+        "recommendations": [
+          "Disable UPnP and SSDP services on the device so UDP port 1900 remains closed",
+          "Block inbound and multicast UDP port 1900 traffic to prevent unauthorized UPnP automatic port mapping (NAt traversal) ans DDoS resource exhaustion",
+          "Ensure UDP port 1900 returns a closed state rather than dropping packets"
+        ]
+      },
+      {
+        "name": "security.services.coap",
+        "test_description": "Check CoAP UDP port 5683 is closed",
+        "expected_behavior": "UDP port 5683 is closed",
+        "config": {
+          "services": [
+            "coap"
+          ],
+          "ports": [
+            {
+              "number": 5683,
+              "type": "udp"
+            }
+          ]
+        },
+        "recommendations": [
+          "Disable the unencrypted CoAP server on UDP port 5683",
+          "If COaP functionality is required, migrate to CoAPS on UDP port 5684 secured with DTLS"
+        ]
+      },
+      {
+        "name": "security.services.ws_discovery",
+        "test_description": "Check WS-Discovery UDP port 3702 is closed",
+        "expected_behavior": "UDP port 3702 is closed",
+        "config": {
+          "services": [
+            "ws-discovery",
+            "wsdiscovery",
+            "wsd",
+            "wsdd"
+          ],
+          "ports": [
+            {
+              "number": 3702,
+              "type": "udp"
+            }
+          ]
+        },
+        "recommendations": [
+          "Disable WS-Discovery services on the device to prevent remote code execution and botnet exploitation",
+          "Block inbound and outbound traffic on UDP port 3702 in the device firewall"
+        ]
       }
     ]
   }

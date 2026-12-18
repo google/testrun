@@ -11,7 +11,9 @@ RUN apt-get update && \
     coreutils \
     dnsutils \
     netcat-openbsd \
-    arping && \
+    arping \
+    socat \
+    wsdd2 && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY entrypoint.sh /entrypoint.sh
