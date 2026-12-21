@@ -33,6 +33,7 @@ import { of } from 'rxjs';
 import { MatDialogRef } from '@angular/material/dialog';
 import { ConsentDialogComponent } from './consent-dialog/consent-dialog.component';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
+import { Routes } from '../../model/routes';
 
 describe('VersionComponent', () => {
   let component: VersionComponent;
@@ -116,6 +117,20 @@ describe('VersionComponent', () => {
     expect((<any>window).gtag).toHaveBeenCalledWith('consent', 'update', {
       analytics_storage: 'granted',
     });
+  });
+
+  it('should emit navigateToRouteEvent when dialogResult contains a route', () => {
+    const navigateToRouteEventSpy = spyOn(
+      component.navigateToRouteEvent,
+      'emit'
+    );
+    spyOn(component.dialog, 'open').and.returnValue({
+      afterClosed: () => of({ grant: true, route: Routes.Devices }),
+    } as MatDialogRef<typeof ConsentDialogComponent>);
+
+    component.openConsentDialog(VERSION);
+
+    expect(navigateToRouteEventSpy).toHaveBeenCalledOnceWith(Routes.Devices);
   });
 
   describe('update is not available', () => {

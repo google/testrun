@@ -741,6 +741,14 @@ describe('AppComponent', () => {
       mockFocusManagerService.focusFirstElementInContainer
     ).toHaveBeenCalled();
   }));
+
+  it('should navigate to requested route from Welcome modal', () => {
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.navigateToRoute(Routes.Devices);
+
+    expect(navigateSpy).toHaveBeenCalledWith([Routes.Devices]);
+  });
 });
 
 @Component({
@@ -764,6 +772,7 @@ class FakeShutdownAppComponent {
 class FakeVersionComponent {
   @Input() consentShown!: boolean;
   @Output() consentShownEvent = new EventEmitter<void>();
+  @Output() navigateToRouteEvent = new EventEmitter<Routes>();
 }
 
 @Component({

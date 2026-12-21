@@ -82,6 +82,25 @@ limitations under the License.
     </section>
   }
 
+  <section class="section-container">
+    <app-callout [type]="CalloutType.Warning">
+      <span class="section-title">Device Profile updated</span>
+      <span class="section-content device-profile-update">
+        The Device Profile questionnaire has been updated with new DNS questions
+        (whether the device sends DNS queries and its DNS query interval). Visit
+        the
+        <button
+          id="devices-link"
+          type="button"
+          (click)="confirm(optOut, Routes.Devices)"
+          class="message-link message-link-button">
+          Devices
+        </button>
+        page to update outdated device profiles.
+      </span>
+    </app-callout>
+  </section>
+
   <section class="section-container-info">
     <app-callout [type]="CalloutType.Info">
       Testrun uses Google Analytics to learn about how our users use the
