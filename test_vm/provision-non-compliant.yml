@@ -54,10 +54,33 @@
 
     # Set up networking on ens5
    
-    - name: Run dhclient on ens5 (in background)
-      shell: nohup dhclient ens5 &
-      async: 0
-      poll: 0
+    - name: Deploy DHCP client service for ens5
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/dhclient-ens5.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=DHCP client on ens5
+          After=network.target
+          Wants=network.target
+
+          [Service]
+          Type=simple
+          ExecStartPre=/sbin/ip link set ens5 up
+          ExecStart=/usr/sbin/dhclient -d -q -lf /var/lib/dhcp/dhclient.ens5.leases -pf /run/dhclient.ens5.pid ens5
+          Restart=always
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Enable and start dhclient-ens5 service
+      ansible.builtin.systemd:
+        name: dhclient-ens5.service
+        daemon_reload: true
+        enabled: true
+        state: restarted
+
 
     # SNMP (UDP/161)
 
