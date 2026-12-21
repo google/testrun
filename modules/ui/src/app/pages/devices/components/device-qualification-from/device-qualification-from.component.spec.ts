@@ -47,7 +47,7 @@ import { DevicesStore } from '../../devices.store';
 import { provideMockStore } from '@ngrx/store/testing';
 import { DeviceStatus, TestingType } from '../../../../model/device';
 import { Component, Input } from '@angular/core';
-import { QuestionFormat } from '../../../../model/question';
+import { FormControlType, QuestionFormat } from '../../../../model/question';
 import { BehaviorSubject } from 'rxjs/internal/BehaviorSubject';
 import { selectDevices } from '../../../../store/selectors';
 import { SimpleDialogComponent } from '../../../../components/simple-dialog/simple-dialog.component';
@@ -845,6 +845,249 @@ describe('DeviceQualificationFromComponent', () => {
       ],
     };
     expect(component.compareDevices(new_device, new_device)).toBeTrue();
+  });
+
+  it('should return false when an existing additional_info answer is cleared', () => {
+    const savedDevice = {
+      ...device,
+      additional_info: [
+        {
+          question: 'What is the DNS query interval?',
+          answer: '60 seconds',
+        },
+      ],
+    };
+    const clearedDevice = {
+      ...device,
+      additional_info: [
+        {
+          question: 'What is the DNS query interval?',
+          answer: '',
+        },
+      ],
+    };
+    expect(component.compareDevices(savedDevice, clearedDevice)).toBeFalse();
+  });
+
+  describe('conditional DNS questions', () => {
+    const DNS_FORMAT: QuestionFormat[] = [
+      ...DEVICES_FORM.map((question, idx) => ({
+        ...question,
+        id: idx + 1,
+        validation: { required: true },
+      })),
+      {
+        id: 11,
+        question: 'Does the device send DNS queries?',
+        type: FormControlType.SELECT,
+        options: [
+          { id: 1, text: 'Yes' },
+          { id: 2, text: 'No' },
+        ],
+        validation: { required: true },
+      },
+      {
+        id: 12,
+        question: 'What is the DNS query interval?',
+        description: 'e.g., 60 seconds, 5 minutes',
+        type: FormControlType.TEXT,
+        validation: { required: true, max: '128' },
+        depends_on: { question_id: 11, answer: 'Yes' },
+      },
+    ];
+    const dnsIndex = DEVICES_FORM.length;
+    const intervalIndex = DEVICES_FORM.length + 1;
+
+    beforeEach(() => {
+      testrunServiceMock.fetchQuestionnaireFormat.and.returnValue(
+        of(DNS_FORMAT)
+      );
+    });
+
+    it('should omit interval when DNS queries is "No" and include it when "Yes"', fakeAsync(() => {
+      fixture.detectChanges();
+      tick(1);
+
+      component.manufacturer.setValue('Acme');
+      component.model.setValue('Sensor');
+      component.mac_addr.setValue('01:01:01:01:01:01');
+      component.deviceQualificationForm
+        .get('0')
+        ?.setValue('Building Automation Gateway');
+      component.deviceQualificationForm.get('1')?.setValue('Yes');
+      component.deviceQualificationForm
+        .get('2')
+        ?.setValue('Hardware - Access Control');
+      component.deviceQualificationForm
+        .get(dnsIndex.toString())
+        ?.setValue('No');
+      fixture.detectChanges();
+
+      expect(component.deviceQualificationForm.valid).toBeTrue();
+      expect(
+        compiled.querySelector(`input[id="${intervalIndex}-group"]`)
+      ).toBeNull();
+
+      const savedNo = component.createDeviceFromForm();
+      expect(
+        savedNo.additional_info?.some(
+          item => item.question === 'Does the device send DNS queries?'
+        )
+      ).toBeTrue();
+      expect(
+        savedNo.additional_info?.some(
+          item => item.question === 'What is the DNS query interval?'
+        )
+      ).toBeFalse();
+
+      component.deviceQualificationForm
+        .get(dnsIndex.toString())
+        ?.setValue('Yes');
+      fixture.detectChanges();
+
+      expect(component.deviceQualificationForm.valid).toBeFalse();
+      expect(
+        compiled.querySelector(`input[id="${intervalIndex}-group"]`)
+      ).not.toBeNull();
+
+      component.deviceQualificationForm
+        .get(intervalIndex.toString())
+        ?.setValue('  60 seconds  ');
+      fixture.detectChanges();
+
+      expect(component.deviceQualificationForm.valid).toBeTrue();
+      const savedYes = component.createDeviceFromForm();
+      expect(savedYes.additional_info).toContain({
+        question: 'Does the device send DNS queries?',
+        answer: 'Yes',
+      });
+      expect(savedYes.additional_info).toContain({
+        question: 'What is the DNS query interval?',
+        answer: '60 seconds',
+      });
+
+      discardPeriodicTasks();
+    }));
+
+    it('should populate saved DNS answers and clear interval when switched to "No"', fakeAsync(() => {
+      fixture.componentRef.setInput('isCreate', false);
+      fixture.componentRef.setInput('initialDevice', {
+        status: DeviceStatus.VALID,
+        manufacturer: 'Acme',
+        model: 'Sensor',
+        mac_addr: '01:01:01:01:01:01',
+        type: 'Building Automation Gateway',
+        technology: 'Hardware - Access Control',
+        test_pack: TestingType.Qualification,
+        test_modules: {
+          udmi: { enabled: true },
+          connection: { enabled: true },
+        },
+        additional_info: [
+          {
+            question: 'What type of device is this?',
+            answer: 'Building Automation Gateway',
+          },
+          {
+            question: 'Does your device process any sensitive information? ',
+            answer: 'Yes',
+          },
+          {
+            question: 'Please select the technology this device falls into',
+            answer: 'Hardware - Access Control',
+          },
+          {
+            question: 'Does the device send DNS queries?',
+            answer: 'Yes',
+          },
+          {
+            question: 'What is the DNS query interval?',
+            answer: '5 minutes',
+          },
+        ],
+      });
+
+      fixture.detectChanges();
+      tick(1);
+      fixture.detectChanges();
+
+      expect(
+        component.deviceQualificationForm.get(dnsIndex.toString())?.value
+      ).toBe('Yes');
+      expect(
+        component.deviceQualificationForm.get(intervalIndex.toString())?.value
+      ).toBe('5 minutes');
+      expect(component.deviceQualificationForm.valid).toBeTrue();
+
+      component.deviceQualificationForm
+        .get(dnsIndex.toString())
+        ?.setValue('No');
+      fixture.detectChanges();
+
+      expect(
+        component.deviceQualificationForm.get(intervalIndex.toString())?.value
+      ).toBe('');
+      expect(component.deviceQualificationForm.valid).toBeTrue();
+      const updated = component.createDeviceFromForm();
+      expect(
+        updated.additional_info?.some(
+          item => item.question === 'What is the DNS query interval?'
+        )
+      ).toBeFalse();
+
+      discardPeriodicTasks();
+    }));
+
+    it('should mark missing DNS question touched while keeping hidden interval untouched on legacy device', fakeAsync(() => {
+      fixture.componentRef.setInput('isCreate', false);
+      fixture.componentRef.setInput('initialDevice', {
+        status: DeviceStatus.INVALID,
+        manufacturer: 'Acme',
+        model: 'Legacy',
+        mac_addr: '01:01:01:01:01:02',
+        type: 'Building Automation Gateway',
+        technology: 'Hardware - Access Control',
+        test_pack: TestingType.Qualification,
+        test_modules: {
+          udmi: { enabled: true },
+          connection: { enabled: true },
+        },
+        additional_info: [
+          {
+            question: 'What type of device is this?',
+            answer: 'Building Automation Gateway',
+          },
+          {
+            question: 'Does your device process any sensitive information? ',
+            answer: 'Yes',
+          },
+          {
+            question: 'Please select the technology this device falls into',
+            answer: 'Hardware - Access Control',
+          },
+        ],
+      });
+
+      fixture.detectChanges();
+      tick(1);
+      fixture.detectChanges();
+
+      const dnsControl = component.deviceQualificationForm.get(
+        dnsIndex.toString()
+      );
+      const intervalControl = component.deviceQualificationForm.get(
+        intervalIndex.toString()
+      );
+      expect(dnsControl?.touched).toBeTrue();
+      expect(dnsControl?.invalid).toBeTrue();
+      expect(intervalControl?.touched).toBeFalse();
+      expect(intervalControl?.valid).toBeTrue();
+      expect(
+        compiled.querySelector(`input[id="${intervalIndex}-group"]`)
+      ).toBeNull();
+
+      discardPeriodicTasks();
+    }));
   });
 });
 

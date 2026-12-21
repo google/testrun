@@ -24,7 +24,7 @@ import sys
 import time
 import docker.errors
 
-from common import logger, util, mqtt
+from common import device_profile, logger, util, mqtt
 from common.models import Device
 from common.testreport import TestReport
 from common.statuses import TestrunStatus
@@ -293,18 +293,8 @@ class Testrun:  # pylint: disable=too-few-public-methods
         with open(format_file_path, 'r', encoding='utf-8') as f:
           format_data = json.load(f)
 
-        required_questions = [
-            item['question'] for item in format_data
-            if item.get('validation', {}).get('required') is True
-        ]
-
-        current_answers = \
-          device.additional_info if device.additional_info else []
-        answered_questions = \
-          [entry.get('question') for entry in current_answers]
-
-        missing_answers = [q for q in required_questions if
-                           q not in answered_questions]
+        missing_answers = device_profile.get_missing_required_answers(
+            format_data, device.additional_info)
 
         if (None in [device.type, device.technology, device.test_pack] or
             len(missing_answers) > 0):

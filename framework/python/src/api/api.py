@@ -29,7 +29,7 @@ import uvicorn
 import tempfile
 
 from core import tasks
-from common import logger
+from common import device_profile, logger
 from common.models import Device
 from common.statuses import TestrunStatus
 
@@ -584,7 +584,10 @@ class Api:
         # Create new device
         device_manufacturer = device_json.get(DEVICE_MANUFACTURER_KEY)
         device_model = device_json.get(DEVICE_MODEL_KEY)
-        additional_info=device_json.get(DEVICE_ADDITIONAL_INFO_KEY)
+        additional_info = device_profile.sanitize_additional_info(
+            self._device_profile,
+            device_json.get(DEVICE_ADDITIONAL_INFO_KEY)
+        )
         device = Device(mac_addr=device_json.get(DEVICE_MAC_ADDR_KEY).lower(),
                         manufacturer=device_manufacturer,
                         model=device_model,
@@ -669,7 +672,10 @@ class Api:
       device.test_pack = device_json.get(DEVICE_TEST_PACK_KEY)
       device.type = device_json.get(DEVICE_TYPE_KEY)
       device.technology = device_json.get(DEVICE_TECH_KEY)
-      device.additional_info = device_json.get(DEVICE_ADDITIONAL_INFO_KEY)
+      device.additional_info = device_profile.sanitize_additional_info(
+          self._device_profile,
+          device_json.get(DEVICE_ADDITIONAL_INFO_KEY)
+      )
       device.test_modules = device_json.get(DEVICE_TEST_MODULES_KEY)
 
       # Update device status to valid now that configuration is complete
@@ -799,6 +805,13 @@ class Api:
       if char in disallowed_chars:
         LOGGER.error("Disallowed character in device model")
         return False
+
+    if not device_profile.validate_additional_info(
+        self._device_profile,
+        json_obj.get(DEVICE_ADDITIONAL_INFO_KEY)
+    ):
+      LOGGER.error("Invalid additional_info in device configuration")
+      return False
 
     return True
 

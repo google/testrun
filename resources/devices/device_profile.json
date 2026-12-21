@@ -455,5 +455,37 @@
         "risk": "High"
       }
     ]
+  },
+  {
+    "id": 11,
+    "question": "Does the device send DNS queries?",
+    "validation": {
+      "required": true
+    },
+    "type": "select",
+    "options": [
+      {
+        "id": 1,
+        "text": "Yes"
+      },
+      {
+        "id": 2,
+        "text": "No"
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "question": "What is the DNS query interval?",
+    "description": "e.g., 60 seconds, 5 minutes",
+    "validation": {
+      "required": true,
+      "max": "128"
+    },
+    "type": "text",
+    "depends_on": {
+      "question_id": 11,
+      "answer": "Yes"
+    }
   }
 ]

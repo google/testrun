@@ -45,6 +45,14 @@
     {
       "question": "Does the device include physical tamper-resistant features?",
       "answer": "No physical tamper protection"
+    },
+    {
+      "question": "Does the device send DNS queries?",
+      "answer": "Yes"
+    },
+    {
+      "question": "What is the DNS query interval?",
+      "answer": "60 seconds"
     }
   ],
   "test_modules": {
@@ -138,6 +146,14 @@
         {
           "question": "Does the device include physical tamper-resistant features?",
           "answer": "No physical tamper protection"
+        },
+        {
+          "question": "Does the device send DNS queries?",
+          "answer": "Yes"
+        },
+        {
+          "question": "What is the DNS query interval?",
+          "answer": "60 seconds"
         }
       ]
     },

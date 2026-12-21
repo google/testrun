@@ -26,13 +26,54 @@ export enum FormControlType {
   TEXT = 'text',
 }
 
+export interface QuestionDependency {
+  question_id?: number;
+  question?: string;
+  answer: string;
+}
+
 export interface QuestionFormat {
+  id?: number;
   question: string;
   type: FormControlType;
   description?: string;
   options?: OptionType[];
   default?: string;
   validation?: Validation;
+  depends_on?: QuestionDependency;
 }
 
 export type OptionType = string | object;
+
+export function getDependencyIndex(
+  format: QuestionFormat[],
+  question: QuestionFormat
+): number {
+  const dependency = question.depends_on;
+  if (!dependency) {
+    return -1;
+  }
+  if (dependency.question_id !== undefined) {
+    return format.findIndex(item => item.id === dependency.question_id);
+  }
+  if (dependency.question !== undefined) {
+    return format.findIndex(item => item.question === dependency.question);
+  }
+  return -1;
+}
+
+export function isQuestionVisible(
+  format: QuestionFormat[],
+  question: QuestionFormat,
+  getAnswer: (index: number) => unknown
+): boolean {
+  const dependency = question.depends_on;
+  if (!dependency) {
+    return true;
+  }
+  const parentIndex = getDependencyIndex(format, question);
+  if (parentIndex === -1) {
+    return false;
+  }
+  return getAnswer(parentIndex) === dependency.answer;
+}

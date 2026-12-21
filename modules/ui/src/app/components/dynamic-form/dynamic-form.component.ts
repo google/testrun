@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import {
+  ChangeDetectorRef,
   Component,
   HostListener,
   inject,
@@ -26,6 +27,8 @@ import {
 } from '@angular/core';
 import {
   FormControlType,
+  getDependencyIndex,
+  isQuestionVisible,
   OptionType,
   QuestionFormat,
   Validation,
@@ -86,10 +89,12 @@ export class DynamicFormComponent implements OnInit, OnDestroy {
   readonly formFields = viewChildren(MatFormField);
 
   private fb = inject(FormBuilder);
+  private cdr = inject(ChangeDetectorRef);
   private profileValidators = inject(ProfileValidators);
   private domSanitizer = inject(DomSanitizer);
   private renderer = inject(Renderer2);
   private destroy$: Subject<boolean> = new Subject<boolean>();
+  private dependenciesDestroy$: Subject<void> = new Subject<void>();
 
   public readonly FormControlType = FormControlType;
 
@@ -129,12 +134,25 @@ export class DynamicFormComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.dependenciesDestroy$.next();
+    this.dependenciesDestroy$.complete();
     this.destroy$.next(true);
     this.destroy$.unsubscribe();
   }
 
+  isQuestionVisible(question: QuestionFormat): boolean {
+    return isQuestionVisible(
+      this.format,
+      question,
+      index => this.getControl(index)?.value
+    );
+  }
+
   createProfileForm(questions: QuestionFormat[]) {
     questions.forEach((question, index) => {
+      if (this.formGroup.get(index.toString())) {
+        return;
+      }
       if (question.type === FormControlType.SELECT_MULTIPLE) {
         const multiSelect = this.getMultiSelectGroup(question);
         this.formGroup.addControl(index.toString(), multiSelect);
@@ -153,6 +171,7 @@ export class DynamicFormComponent implements OnInit, OnDestroy {
         );
       }
     });
+    this.setupDependencies(questions);
   }
 
   getValidators(type: FormControlType, validation?: Validation): ValidatorFn[] {
@@ -226,6 +245,86 @@ export class DynamicFormComponent implements OnInit, OnDestroy {
         }
       }
     });
+  }
+
+  private setupDependencies(questions: QuestionFormat[]) {
+    this.dependenciesDestroy$.next();
+    questions.forEach((question, index) => {
+      if (!question.depends_on) {
+        return;
+      }
+      const parentIndex = getDependencyIndex(questions, question);
+      if (parentIndex === -1) {
+        this.syncDependentControl(question, index, false);
+        return;
+      }
+      const parentControl = this.getControl(parentIndex);
+      if (!parentControl) {
+        this.syncDependentControl(question, index, false);
+        return;
+      }
+      this.syncDependentControl(
+        question,
+        index,
+        parentControl.value === question.depends_on.answer
+      );
+      parentControl.valueChanges
+        .pipe(takeUntil(this.dependenciesDestroy$), takeUntil(this.destroy$))
+        .subscribe(parentValue => {
+          this.syncDependentControl(
+            question,
+            index,
+            parentValue === question.depends_on?.answer
+          );
+        });
+    });
+  }
+
+  private syncDependentControl(
+    question: QuestionFormat,
+    index: number,
+    isVisible: boolean
+  ) {
+    const childControl = this.getControl(index);
+    if (!childControl) {
+      return;
+    }
+
+    if (isVisible) {
+      if (question.type === FormControlType.SELECT_MULTIPLE) {
+        childControl.setValidators(
+          question.validation?.required
+            ? [
+                (control: AbstractControl) =>
+                  this.profileValidators.multiSelectRequired(
+                    control as FormGroup
+                  ),
+              ]
+            : []
+        );
+      } else {
+        childControl.setValidators(
+          this.getValidators(question.type, question.validation)
+        );
+      }
+      childControl.updateValueAndValidity({ emitEvent: false });
+    } else {
+      childControl.clearValidators();
+      if (question.type === FormControlType.SELECT_MULTIPLE) {
+        const group = childControl as FormGroup;
+        const resetValue: Record<string, boolean> = {};
+        Object.keys(group.controls).forEach(key => {
+          resetValue[key] = false;
+        });
+        group.setValue(resetValue, { emitEvent: false });
+      } else if (childControl.value !== '') {
+        childControl.setValue('', { emitEvent: false });
+      }
+      childControl.markAsPristine();
+      childControl.markAsUntouched();
+      childControl.updateValueAndValidity({ emitEvent: false });
+    }
+    this.cdr.markForCheck();
   }
 
   private applyNoneLogic(control: FormGroup, noneKey: string) {

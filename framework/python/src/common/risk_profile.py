@@ -503,14 +503,16 @@ class RiskProfile():
     risk_map = {
       question['question']: {
           option['text']: option.get('risk', None)
-          for option in question['options'] if 'risk' in option
+          for option in question.get('options', []) if 'risk' in option
       }
       for question in self._device_format
     }
     for question in device_copy.additional_info:
-      risk = risk_map.get(
-        question['question'], {}
-        ).get(question['answer'], None)
-      if risk:
-        question['risk'] = risk
+      answer = question.get('answer')
+      if isinstance(answer, str):
+        risk = risk_map.get(
+          question['question'], {}
+          ).get(answer, None)
+        if risk:
+          question['risk'] = risk
     return device_copy
