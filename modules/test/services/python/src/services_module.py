@@ -472,10 +472,7 @@ class ServicesModule(TestModule):
   def _security_services_ssdp(self, config):
     LOGGER.info('Running security.services.ssdp')
 
-    open_ports = self._check_results(
-        config['ports'],
-        config['services'],
-        target_states=('open', 'filtered', 'open|filtered'))
+    open_ports = self._check_results(config['ports'], config['services'])
     if len(open_ports) == 0:
       return True, 'No SSDP/UPnP server found'
     ports_str = ', '.join(open_ports)
@@ -484,10 +481,7 @@ class ServicesModule(TestModule):
   def _security_services_coap(self, config):
     LOGGER.info('Running security.services.coap')
 
-    open_ports = self._check_results(
-        config['ports'],
-        config['services'],
-        target_states=('open', 'filtered', 'open|filtered'))
+    open_ports = self._check_results(config['ports'], config['services'])
     if len(open_ports) == 0:
       return True, 'No CoAP server found'
     ports_str = ', '.join(open_ports)
@@ -496,10 +490,7 @@ class ServicesModule(TestModule):
   def _security_services_ws_discovery(self, config):
     LOGGER.info('Running security.services.ws_discovery')
 
-    open_ports = self._check_results(
-        config['ports'],
-        config['services'],
-        target_states=('open', 'filtered', 'open|filtered'))
+    open_ports = self._check_results(config['ports'], config['services'])
     if len(open_ports) == 0:
       return True, 'No WS-Discovery server found'
     ports_str = ', '.join(open_ports)
