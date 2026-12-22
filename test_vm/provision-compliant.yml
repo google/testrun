@@ -27,7 +27,7 @@
       update_cache: yes
 
   # Set up networking on ens5
-  
+    
   - name: Deploy DHCP client service for ens5
     ansible.builtin.copy:
       dest: /etc/systemd/system/dhclient-ens5.service
@@ -40,8 +40,9 @@
 
         [Service]
         Type=simple
-        ExecStartPre=/sbin/ip link set ens5 up
-        ExecStart=/usr/sbin/dhclient -d -q -lf /var/lib/dhcp/dhclient.ens5.leases -pf /run/dhclient.ens5.pid ens5
+        Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        ExecStartPre=/usr/sbin/ip link set ens5 up
+        ExecStart=/bin/sh -c 'while true; do if ! ip -4 -o addr show dev ens5 | grep -q "inet "; then timeout 20 /usr/sbin/dhclient -1 -v ens5 || true; fi; sleep 5; done'
         Restart=always
         RestartSec=5
 
