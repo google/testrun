@@ -33,12 +33,13 @@ jobs:
   install_package:
     permissions: {}
     needs: create_package
-    name: Install on Ubuntu ${{ matrix.os }}
+    name: Install on ${{ matrix.os }} (Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       matrix:
         os: [ubuntu-24.04, ubuntu-26.04]
+        python-version: ["3.12", "3.13", "3.14"]
       fail-fast: false
     steps:
       - name: Checkout source
@@ -47,6 +48,10 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: testrun_package
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
       - name: Make prepare script executable
         shell: bash {0}
         run: chmod +x cmd/prepare
