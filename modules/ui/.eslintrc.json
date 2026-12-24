@@ -27,7 +27,11 @@
             "prefix": "app",
             "style": "kebab-case"
           }
-        ]
+        ],
+        "@angular-eslint/no-output-native": "off",
+        "@angular-eslint/no-output-on-prefix": "off",
+        "@angular-eslint/prefer-inject": "off",
+        "@angular-eslint/prefer-standalone": "off"
       }
     },
     {
@@ -38,6 +42,7 @@
         "plugin:prettier/recommended"
       ],
       "rules": {
+        "@angular-eslint/template/prefer-control-flow": "off",
         "prettier/prettier": [
           "error",
           {
