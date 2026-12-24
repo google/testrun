@@ -30,6 +30,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { of } from 'rxjs';
 import { NEW_VERSION, VERSION } from '../../../mocks/version.mock';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
+import { Routes } from '../../../model/routes';
 
 describe('ConsentDialogComponent', () => {
   let component: ConsentDialogComponent;
@@ -162,6 +163,52 @@ describe('ConsentDialogComponent', () => {
       ) as HTMLElement;
 
       expect(content).toBeNull();
+    });
+  });
+
+  describe('device profile update notice', () => {
+    it('should display basic information about the Device Profile update', () => {
+      const updateContent = compiled.querySelector(
+        '.device-profile-update'
+      ) as HTMLElement;
+
+      expect(updateContent).not.toBeNull();
+      expect(updateContent.textContent).toContain(
+        'The Device Profile questionnaire has been updated with new DNS questions'
+      );
+      expect(updateContent.textContent).toContain(
+        'update outdated device profiles'
+      );
+    });
+
+    it('should close dialog with Devices route when Devices link is clicked', () => {
+      const closeSpy = spyOn(component.dialogRef, 'close');
+      const devicesLink = compiled.querySelector(
+        '#devices-link'
+      ) as HTMLButtonElement;
+
+      devicesLink.click();
+
+      expect(closeSpy).toHaveBeenCalledWith({
+        grant: true,
+        route: Routes.Devices,
+      });
+    });
+
+    it('should preserve opt-out preference when navigating to Devices', () => {
+      component.optOut = true;
+      fixture.detectChanges();
+      const closeSpy = spyOn(component.dialogRef, 'close');
+      const devicesLink = compiled.querySelector(
+        '#devices-link'
+      ) as HTMLButtonElement;
+
+      devicesLink.click();
+
+      expect(closeSpy).toHaveBeenCalledWith({
+        grant: false,
+        route: Routes.Devices,
+      });
     });
   });
 });

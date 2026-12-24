@@ -86,6 +86,24 @@
   text-decoration: underline;
 }
 
+.message-link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid colors.$primary;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+.device-profile-update {
+  display: block;
+}
+
 .section-container {
   ::ng-deep .callout-context {
     padding: 0 0 4px;
