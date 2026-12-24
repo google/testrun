@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -39,14 +40,22 @@ describe('TestModulesSettingsComponent', () => {
   let compiled: HTMLElement;
   let parentForm: FormGroup;
   let testModulesForm: FormGroup;
+  let mockLiveAnnouncer: jasmine.SpyObj<LiveAnnouncer>;
 
   beforeEach(async () => {
+    mockLiveAnnouncer = jasmine.createSpyObj<LiveAnnouncer>('LiveAnnouncer', [
+      'announce',
+      'clear',
+    ]);
+    mockLiveAnnouncer.announce.and.resolveTo();
+
     await TestBed.configureTestingModule({
       imports: [
         TestModulesSettingsComponent,
         NoopAnimationsModule,
         MatIconTestingModule,
       ],
+      providers: [{ provide: LiveAnnouncer, useValue: mockLiveAnnouncer }],
     }).compileComponents();
 
     const fb = TestBed.inject(FormBuilder);
@@ -133,7 +142,7 @@ describe('TestModulesSettingsComponent', () => {
     const timeoutSelect = getRow('connection').querySelector(
       'mat-select[formControlName="timeout"]'
     );
-    expect(timeoutSelect?.textContent?.trim()).toBe('1800');
+    expect(timeoutSelect?.textContent?.trim()).toBe('1800 sec');
   });
 
   it('should disable all reset buttons when all values match defaults while keeping reset info reachable', () => {
@@ -287,6 +296,10 @@ describe('TestModulesSettingsComponent', () => {
     expect(document.activeElement).toBe(
       connectionRow.querySelector('mat-select[formControlName="log_level"]')
     );
+    expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+      'connection log level reset to INFO.',
+      'polite'
+    );
   });
 
   it('should reset a single timeout to its default and restore focus to the select', () => {
@@ -306,6 +319,10 @@ describe('TestModulesSettingsComponent', () => {
     expect(resetTimeoutBtn.disabled).toBeTrue();
     expect(document.activeElement).toBe(
       ntpRow.querySelector('mat-select[formControlName="timeout"]')
+    );
+    expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+      'ntp timeout reset to 90 sec.',
+      'polite'
     );
   });
 
@@ -334,6 +351,10 @@ describe('TestModulesSettingsComponent', () => {
     expect(document.activeElement).toBe(
       compiled.querySelector('#test-modules-heading')
     );
+    expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+      'All test modules reset to defaults.',
+      'polite'
+    );
   });
 
   it('should open timeout mat-select options with sec labels and tags and update value on selection', () => {
@@ -359,8 +380,12 @@ describe('TestModulesSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(testModulesForm.get(['ntp', 'timeout'])?.value).toBe(100);
-    expect(ntpSelect.textContent?.trim()).toBe('100');
+    expect(ntpSelect.textContent?.trim()).toBe('100 sec');
     expect(parentForm.dirty).toBeTrue();
+    expect(mockLiveAnnouncer.announce).toHaveBeenCalledOnceWith(
+      'ntp marked as edited.',
+      'polite'
+    );
   });
 
   it('should disable reset buttons and timeout select while the form is disabled, keeping reset info enabled', () => {
@@ -426,5 +451,176 @@ describe('TestModulesSettingsComponent', () => {
     // Selecting a preset keeps the saved custom value selectable until save.
     testModulesForm.get(['connection', 'timeout'])?.setValue(600);
     expect(component.getTimeoutOptions(connection)).toContain(750);
+  });
+
+  describe('accessibility', () => {
+    it('should start select aria-labels with their visible label text and isolate column header names from help buttons', () => {
+      const logSelect = getRow('connection').querySelector(
+        'mat-select[formControlName="log_level"]'
+      );
+      const timeoutSelect = getRow('connection').querySelector(
+        'mat-select[formControlName="timeout"]'
+      );
+      const timeoutLabel = getRow('connection')
+        .querySelector('.timeout-field mat-label')
+        ?.textContent?.trim();
+
+      expect(logSelect?.getAttribute('aria-label')).toBe(
+        'Log level for connection'
+      );
+      expect(timeoutLabel).toBe('Timeout');
+      expect(timeoutSelect?.getAttribute('aria-label')).toBe(
+        'Timeout for connection in seconds'
+      );
+      expect(
+        timeoutSelect?.getAttribute('aria-label')?.startsWith('Timeout')
+      ).toBeTrue();
+
+      const logHeader = compiled.querySelector('th.log-level-header');
+      const timeoutHeader = compiled.querySelector('th.timeout-header');
+      expect(logHeader?.getAttribute('aria-labelledby')).toBe(
+        'test-modules-log-level-col'
+      );
+      expect(
+        compiled
+          .querySelector('#test-modules-log-level-col')
+          ?.textContent?.trim()
+      ).toBe('Log level');
+      expect(timeoutHeader?.getAttribute('aria-labelledby')).toBe(
+        'test-modules-timeout-col'
+      );
+      expect(
+        compiled.querySelector('#test-modules-timeout-col')?.textContent?.trim()
+      ).toBe('Timeout');
+    });
+
+    it('should render a single-selection indicator on the selected timeout option', () => {
+      const ntpSelect = getRow('ntp').querySelector(
+        'mat-select[formControlName="timeout"]'
+      ) as HTMLElement;
+      ntpSelect.click();
+      fixture.detectChanges();
+
+      const selected = document.querySelector(
+        '.timeout-select-panel mat-option.mdc-list-item--selected'
+      );
+      expect(selected?.querySelector('mat-pseudo-checkbox')).not.toBeNull();
+    });
+
+    it('should use border-left for the edited accent bar and transparent borders on badge and inline code', () => {
+      const badgeStyle = getComputedStyle(
+        compiled.querySelector('.new-badge') as HTMLElement
+      );
+      const codeStyle = getComputedStyle(
+        compiled.querySelector('.inline-code') as HTMLElement
+      );
+      expect(badgeStyle.borderTopStyle).toBe('solid');
+      expect(badgeStyle.borderTopWidth).toBe('1px');
+      expect(badgeStyle.minHeight).toBe('20px');
+      expect(codeStyle.borderTopStyle).toBe('solid');
+      expect(codeStyle.borderTopWidth).toBe('1px');
+
+      const previousWidth = compiled.style.width;
+      compiled.style.width = '900px';
+      const connectionRow = getRow('connection');
+      const cell = connectionRow.querySelector('th.module-cell') as HTMLElement;
+      expect(getComputedStyle(cell).borderLeftWidth).toBe('4px');
+      expect(getComputedStyle(cell).borderLeftColor).toBe('rgba(0, 0, 0, 0)');
+
+      testModulesForm.get(['connection', 'log_level'])?.setValue('DEBUG');
+      fixture.detectChanges();
+      expect(connectionRow.classList.contains('edited')).toBeTrue();
+      const editedStyle = getComputedStyle(cell);
+      expect(editedStyle.borderLeftWidth).toBe('4px');
+      expect(editedStyle.borderLeftStyle).toBe('solid');
+      compiled.style.width = previousWidth;
+    });
+
+    it('should announce when a module stops being edited without announcing non-transitioning edits', () => {
+      const ntpSelect = getRow('ntp').querySelector(
+        'mat-select[formControlName="timeout"]'
+      ) as HTMLElement;
+
+      ntpSelect.click();
+      fixture.detectChanges();
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.timeout-select-panel mat-option'
+        )
+      )
+        .find(el => el.textContent?.includes('100 sec'))
+        ?.click();
+      fixture.detectChanges();
+
+      // Changing a second field while already edited does not re-announce.
+      const ntpLogSelect = getRow('ntp').querySelector(
+        'mat-select[formControlName="log_level"]'
+      ) as HTMLElement;
+      ntpLogSelect.click();
+      fixture.detectChanges();
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.log-level-select-panel mat-option'
+        )
+      )
+        .find(el => el.textContent?.includes('DEBUG'))
+        ?.click();
+      fixture.detectChanges();
+
+      expect(mockLiveAnnouncer.announce.calls.count()).toBe(1);
+      expect(mockLiveAnnouncer.announce).toHaveBeenCalledWith(
+        'ntp marked as edited.',
+        'polite'
+      );
+
+      // Revert both fields via selectionChange to trigger "no longer edited".
+      ntpLogSelect.click();
+      fixture.detectChanges();
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.log-level-select-panel mat-option'
+        )
+      )
+        .find(el => el.textContent?.includes('INFO'))
+        ?.click();
+      fixture.detectChanges();
+
+      ntpSelect.click();
+      fixture.detectChanges();
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.timeout-select-panel mat-option'
+        )
+      )
+        .find(el => el.textContent?.includes('90 sec'))
+        ?.click();
+      fixture.detectChanges();
+
+      expect(mockLiveAnnouncer.announce).toHaveBeenCalledWith(
+        'ntp is no longer edited.',
+        'polite'
+      );
+      expect(mockLiveAnnouncer.announce.calls.count()).toBe(2);
+    });
+
+    it('should stack rows without horizontal overflow inside narrow containers', () => {
+      const host = compiled;
+      const previousWidth = host.style.width;
+      const previousDisplay = host.style.display;
+      host.style.width = '143px';
+      fixture.detectChanges();
+
+      try {
+        const scroll = host.querySelector('.table-scroll') as HTMLElement;
+        expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth + 1);
+        const stackedLabel = host.querySelector(
+          '.stacked-field-label'
+        ) as HTMLElement;
+        expect(getComputedStyle(stackedLabel).display).toBe('block');
+      } finally {
+        host.style.width = previousWidth;
+        host.style.display = previousDisplay;
+      }
+    });
   });
 });

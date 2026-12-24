@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -62,8 +63,10 @@ import {
 })
 export class TestModulesSettingsComponent {
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly heading =
     viewChild<ElementRef<HTMLElement>>('sectionHeading');
+  private readonly editedByModule = new Map<string, boolean>();
 
   readonly testModulesForm = input.required<FormGroup>();
   readonly savedTestModules = input<SystemTestModulesConfig | undefined>(
@@ -85,6 +88,11 @@ export class TestModulesSettingsComponent {
         this.cdr.markForCheck();
       });
       onCleanup(() => subscription.unsubscribe());
+    });
+    effect(() => {
+      this.testModulesForm();
+      this.savedTestModules();
+      this.syncEditedSnapshot();
     });
   }
 
@@ -191,12 +199,26 @@ export class TestModulesSettingsComponent {
     return Array.from(values).sort((a, b) => a - b);
   }
 
+  onModuleSelectionChange(mod: TestModuleSettingDefault): void {
+    const isEdited = this.isModuleEdited(mod);
+    const wasEdited = this.editedByModule.get(mod.name) ?? false;
+    this.editedByModule.set(mod.name, isEdited);
+    if (isEdited !== wasEdited) {
+      this.liveAnnouncer.announce(
+        isEdited
+          ? `${mod.name} marked as edited.`
+          : `${mod.name} is no longer edited.`,
+        'polite'
+      );
+    }
+  }
+
   resetLogLevel(
     mod: TestModuleSettingDefault,
     trigger: EventTarget | null,
     select: MatSelect
   ): void {
-    this.resetField(mod.name, 'log_level', mod.logLevel, trigger, select);
+    this.resetField(mod, 'log_level', mod.logLevel, trigger, select);
   }
 
   resetTimeout(
@@ -204,7 +226,7 @@ export class TestModulesSettingsComponent {
     trigger: EventTarget | null,
     select: MatSelect
   ): void {
-    this.resetField(mod.name, 'timeout', mod.timeout, trigger, select);
+    this.resetField(mod, 'timeout', mod.timeout, trigger, select);
   }
 
   resetAllToDefaults(trigger: EventTarget | null): void {
@@ -223,26 +245,45 @@ export class TestModulesSettingsComponent {
         timeoutControl.markAsDirty();
       }
     }
+    this.syncEditedSnapshot();
+    this.liveAnnouncer.announce(
+      'All test modules reset to defaults.',
+      'polite'
+    );
     if (trigger instanceof HTMLElement && document.activeElement === trigger) {
       this.heading()?.nativeElement.focus();
     }
   }
 
   private resetField(
-    moduleName: string,
+    mod: TestModuleSettingDefault,
     field: 'log_level' | 'timeout',
     defaultValue: string | number,
     trigger: EventTarget | null,
     select: MatSelect
   ): void {
-    const control = this.getFieldControl(moduleName, field);
+    const control = this.getFieldControl(mod.name, field);
     if (!control || control.disabled || control.value === defaultValue) {
       return;
     }
     control.setValue(defaultValue);
     control.markAsDirty();
+    this.editedByModule.set(mod.name, this.isModuleEdited(mod));
+    const fieldLabel = field === 'log_level' ? 'log level' : 'timeout';
+    const valueLabel =
+      field === 'timeout' ? `${defaultValue} sec` : String(defaultValue);
+    this.liveAnnouncer.announce(
+      `${mod.name} ${fieldLabel} reset to ${valueLabel}.`,
+      'polite'
+    );
     if (trigger instanceof HTMLElement && document.activeElement === trigger) {
       select.focus();
+    }
+  }
+
+  private syncEditedSnapshot(): void {
+    for (const mod of this.modules) {
+      this.editedByModule.set(mod.name, this.isModuleEdited(mod));
     }
   }
 

@@ -48,7 +48,12 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import {
+  MatSnackBar,
+  MatSnackBarModule,
+  MatSnackBarRef,
+  TextOnlySnackBar,
+} from '@angular/material/snack-bar';
 import { SpinnerComponent } from '../../components/spinner/spinner.component';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
@@ -72,7 +77,6 @@ import { _IdGenerator, LiveAnnouncer } from '@angular/cdk/a11y';
 declare const gtag: Function;
 
 const SETTINGS_SAVED_MESSAGE = 'General settings saved.';
-const SETTINGS_SAVED_SNACKBAR_DURATION_MS = 5000;
 
 @Component({
   selector: 'app-general-settings',
@@ -142,6 +146,7 @@ export class GeneralSettingsComponent implements OnInit, OnDestroy {
   viewModel$ = this.settingsStore.viewModel$;
 
   private destroy$: Subject<boolean> = new Subject<boolean>();
+  private savedSnackBarRef: MatSnackBarRef<TextOnlySnackBar> | null = null;
   private testRunService = inject(TestRunService);
   private route = inject(Router);
 
@@ -242,15 +247,26 @@ export class GeneralSettingsComponent implements OnInit, OnDestroy {
    * moves keyboard focus away from the "Save" button that saving disabled.
    */
   private announceSettingsSaved(): void {
-    // Open with politeness 'off' instead of NotificationService.notify() so
-    // LiveAnnouncer stays the single polite screen-reader announcement and
-    // focus isn't moved onto the snack bar or back to the disabled Save button.
-    this.snackBar.open(SETTINGS_SAVED_MESSAGE, 'OK', {
+    // Open with politeness 'off' and duration 0 instead of
+    // NotificationService.notify() so LiveAnnouncer stays the single polite
+    // screen-reader announcement, focus isn't stolen, and the snack bar stays
+    // open until the user explicitly dismisses it (WCAG 2.2.1).
+    const snackBarRef = this.snackBar.open(SETTINGS_SAVED_MESSAGE, 'OK', {
       horizontalPosition: 'center',
       panelClass: ['test-run-notification'],
-      duration: SETTINGS_SAVED_SNACKBAR_DURATION_MS,
+      duration: 0,
       politeness: 'off',
     });
+    this.savedSnackBarRef = snackBarRef;
+    snackBarRef
+      ?.afterDismissed()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => {
+        if (this.savedSnackBarRef === snackBarRef) {
+          this.savedSnackBarRef = null;
+        }
+        this.focusPageHeading();
+      });
     this.liveAnnouncer
       .announce(SETTINGS_SAVED_MESSAGE, 'polite')
       .then(() => this.focusPageHeading());
@@ -347,6 +363,8 @@ export class GeneralSettingsComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.destroy$.next(true);
     this.destroy$.unsubscribe();
+    this.savedSnackBarRef?.dismiss();
+    this.savedSnackBarRef = null;
   }
 
   /**
