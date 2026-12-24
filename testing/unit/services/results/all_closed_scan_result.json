@@ -131,5 +131,26 @@
     "state": "closed",
     "service": "tftps",
     "version": ""
+  },
+  "1900udp": {
+    "number": "1900",
+    "tcp_udp": "udp",
+    "state": "closed",
+    "service": "ssdp",
+    "version": ""
+  },
+  "5683udp": {
+    "number": "5683",
+    "tcp_udp": "udp",
+    "state": "closed",
+    "service": "coap",
+    "version": ""
+  },
+  "3702udp": {
+    "number": "3702",
+    "tcp_udp": "udp",
+    "state": "closed",
+    "service": "ws-discovery",
+    "version": ""
   }
 }
