@@ -14,19 +14,21 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 @for (control of format; track control; let i = $index) {
-  <ng-container
-    *ngTemplateOutlet="
-      formField;
-      context: {
-        label: control.question,
-        type: control.type,
-        formControlName: i,
-        formGroup: formGroup,
-        required: control.validation?.required,
-        options: control.options,
-        description: control.description,
-      }
-    "></ng-container>
+  @if (isQuestionVisible(control)) {
+    <ng-container
+      *ngTemplateOutlet="
+        formField;
+        context: {
+          label: control.question,
+          type: control.type,
+          formControlName: i,
+          formGroup: formGroup,
+          required: control.validation?.required,
+          options: control.options,
+          description: control.description,
+        }
+      "></ng-container>
+  }
 }
 
 <ng-template

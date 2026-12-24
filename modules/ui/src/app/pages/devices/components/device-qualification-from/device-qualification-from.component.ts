@@ -60,7 +60,11 @@ import { DevicesStore } from '../../devices.store';
 import { DynamicFormComponent } from '../../../../components/dynamic-form/dynamic-form.component';
 import { skip, timer } from 'rxjs';
 import { Question } from '../../../../model/profile';
-import { FormControlType, QuestionFormat } from '../../../../model/question';
+import {
+  FormControlType,
+  isQuestionVisible,
+  QuestionFormat,
+} from '../../../../model/question';
 import { BehaviorSubject } from 'rxjs/internal/BehaviorSubject';
 import { SimpleDialogComponent } from '../../../../components/simple-dialog/simple-dialog.component';
 import { MatDialog } from '@angular/material/dialog';
@@ -242,6 +246,9 @@ export class DeviceQualificationFromComponent implements OnInit, AfterViewInit {
     const additionalInfo: Question[] = [];
 
     this.format.forEach((question, index) => {
+      if (!this.isQuestionVisible(question)) {
+        return;
+      }
       const response: Question = {};
       response.question = question.question;
 
@@ -351,8 +358,7 @@ export class DeviceQualificationFromComponent implements OnInit, AfterViewInit {
               return false;
           }
         } else if (
-          this.isEmptyAnswer(answer2) &&
-          !this.isEmptyAnswer(answer1)
+          this.isEmptyAnswer(answer1) !== this.isEmptyAnswer(answer2)
         ) {
           return false;
         }
@@ -408,35 +414,66 @@ export class DeviceQualificationFromComponent implements OnInit, AfterViewInit {
     return false;
   }
 
+  private isQuestionVisible(question: QuestionFormat): boolean {
+    return isQuestionVisible(
+      this.format,
+      question,
+      index => this.deviceQualificationForm.get(index.toString())?.value
+    );
+  }
+
   private fillDeviceForm(format: QuestionFormat[], device: Device): void {
-    format.forEach((question, index) => {
+    const fillQuestion = (question: QuestionFormat, index: number) => {
+      const control = this.deviceQualificationForm.get(index.toString());
+      if (!control) {
+        return;
+      }
+      if (!this.isQuestionVisible(question)) {
+        if (question.type === FormControlType.SELECT_MULTIPLE) {
+          question.options?.forEach((_, idx) => {
+            (control as FormGroup).controls[idx].setValue(false);
+          });
+        } else {
+          control.setValue('');
+        }
+        control.markAsUntouched();
+        return;
+      }
       const answer = device.additional_info?.find(
         answers => answers.question === question.question
       )?.answer;
       if (answer !== undefined && answer !== null && answer !== '') {
         if (question.type === FormControlType.SELECT_MULTIPLE) {
-          question.options?.forEach((item, idx) => {
-            if ((answer as number[])?.includes(idx)) {
-              (
-                this.deviceQualificationForm.get(index.toString()) as FormGroup
-              ).controls[idx].setValue(true);
-            } else {
-              (
-                this.deviceQualificationForm.get(index.toString()) as FormGroup
-              ).controls[idx].setValue(false);
-            }
+          question.options?.forEach((_, idx) => {
+            (control as FormGroup).controls[idx].setValue(
+              (answer as number[])?.includes(idx) ?? false
+            );
           });
         } else {
-          (
-            this.deviceQualificationForm.get(
-              index.toString()
-            ) as AbstractControl
-          ).setValue(answer || '');
+          control.setValue(answer);
         }
       } else {
-        (
-          this.deviceQualificationForm.get(index.toString()) as AbstractControl
-        )?.markAsTouched();
+        if (question.type === FormControlType.SELECT_MULTIPLE) {
+          question.options?.forEach((_, idx) => {
+            (control as FormGroup).controls[idx].setValue(false);
+          });
+        } else {
+          control.setValue('');
+        }
+        control.markAsTouched();
+      }
+    };
+
+    // Populate parent questions before dependent questions so visibility and
+    // validators are synchronized before filling dependent answers.
+    format.forEach((question, index) => {
+      if (!question.depends_on) {
+        fillQuestion(question, index);
+      }
+    });
+    format.forEach((question, index) => {
+      if (question.depends_on) {
+        fillQuestion(question, index);
       }
     });
     this.model.setValue(device.model);

@@ -2139,8 +2139,7 @@ def test_get_devices_format(testrun): # pylint: disable=W0613
   response_keys = {
     "id": int,
     "question": str,
-    "type": str,
-    "options": list
+    "type": str
   }
 
   # Iterate over the response items
@@ -2154,6 +2153,18 @@ def test_get_devices_format(testrun): # pylint: disable=W0613
 
       # Check if the key has the expected data type
       assert isinstance(item[key], key_type)
+
+    if item["type"] in ("select", "select-multiple"):
+      assert "options" in item
+      assert isinstance(item["options"], list)
+
+    if "depends_on" in item:
+      assert isinstance(item["depends_on"], dict)
+      assert "answer" in item["depends_on"]
+      assert (
+        "question_id" in item["depends_on"]
+        or "question" in item["depends_on"]
+      )
 
 def test_sys_testpacks(testrun): # pylint: disable=W0613
   """ Test for system testpack endpoint (200) """

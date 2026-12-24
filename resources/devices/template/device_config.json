@@ -47,6 +47,14 @@
     {
       "question":"Does the device include physical tamper-resistant features?",
       "answer":""
+    },
+    {
+      "question":"Does the device send DNS queries?",
+      "answer":""
+    },
+    {
+      "question":"What is the DNS query interval?",
+      "answer":""
     }
   ],
   "test_modules": {

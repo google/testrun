@@ -16,6 +16,7 @@ import unittest
 import os
 import json
 import sys
+from models import Device
 from risk_profile import RiskProfile
 
 SECONDS_IN_YEAR = 31536000
@@ -158,6 +159,38 @@ class RiskProfileTest(unittest.TestCase):
     # Risk should now be limited after update
     self.assertEqual(risk_profile.risk, 'Limited')
 
+  def risk_profile_to_html_with_dns_text_question_test(self):
+    """RiskProfile.to_html handles device_profile text questions cleanly."""
+    risk_profile_path = os.path.join(PROFILE_DIR,
+                                     'risk_profile_valid_limited.json')
+    with open(risk_profile_path, 'r', encoding='utf-8') as file:
+      risk_profile_json = json.loads(file.read())
+    valid_questions = {q['question'] for q in self.profile_format}
+    risk_profile_json['questions'] = [
+        q for q in risk_profile_json['questions']
+        if q['question'] in valid_questions
+    ]
+
+    risk_profile = RiskProfile(risk_profile_json, self.profile_format)
+    device = Device(
+        manufacturer='Acme',
+        model='Sensor',
+        mac_addr='aa:bb:cc:dd:ee:ff',
+        additional_info=[
+            {'question': 'What type of device is this?',
+             'answer': 'Controller - FCU'},
+            {'question': 'Does the device send DNS queries?',
+             'answer': 'Yes'},
+            {'question': 'What is the DNS query interval?',
+             'answer': '60 seconds'},
+        ]
+    )
+
+    html = risk_profile.to_html(device)
+    self.assertIn('Does the device send DNS queries?', html)
+    self.assertIn('What is the DNS query interval?', html)
+    self.assertIn('60 seconds', html)
+
 
 if __name__ == '__main__':
   suite = unittest.TestSuite()
@@ -168,6 +201,9 @@ if __name__ == '__main__':
   suite.addTest(RiskProfileTest('risk_profile_draft_test'))
   suite.addTest(RiskProfileTest('risk_profile_expired_test'))
   suite.addTest(RiskProfileTest('risk_profile_update_risk_test'))
+  suite.addTest(
+      RiskProfileTest('risk_profile_to_html_with_dns_text_question_test')
+  )
 
   runner = unittest.TextTestRunner()
   test_result = runner.run(suite)

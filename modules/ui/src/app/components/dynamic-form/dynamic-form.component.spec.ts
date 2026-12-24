@@ -494,4 +494,128 @@ describe('DynamicFormComponent', () => {
       ).not.toThrow();
     });
   });
+
+  describe('dependent questions', () => {
+    const dnsQuestionIndex = PROFILE_FORM.length;
+    const intervalQuestionIndex = PROFILE_FORM.length + 1;
+    const DNS_QUESTIONS: QuestionFormat[] = [
+      {
+        id: 11,
+        question: 'Does the device send DNS queries?',
+        type: FormControlType.SELECT,
+        options: [
+          { id: 1, text: 'Yes' },
+          { id: 2, text: 'No' },
+        ],
+        validation: { required: true },
+      },
+      {
+        id: 12,
+        question: 'What is the DNS query interval?',
+        description: 'e.g., 60 seconds, 5 minutes',
+        type: FormControlType.TEXT,
+        validation: { required: true, max: '128' },
+        depends_on: { question_id: 11, answer: 'Yes' },
+      },
+    ];
+    const FORMAT = [...PROFILE_FORM, ...DNS_QUESTIONS];
+
+    beforeEach(() => {
+      component.optionKey = 'text';
+      component.createProfileForm(FORMAT);
+      dummy.format = FORMAT;
+      fixture.detectChanges();
+    });
+
+    it('should hide and not require dependent question until parent matches', () => {
+      expect(
+        compiled.querySelector(`#field-label-${dnsQuestionIndex}`)
+      ).not.toBeNull();
+      expect(
+        compiled.querySelector(`#field-label-${intervalQuestionIndex}`)
+      ).toBeNull();
+      expect(
+        compiled.querySelector(`[id="${intervalQuestionIndex}-group"]`)
+      ).toBeNull();
+
+      const intervalControl = component.getControl(intervalQuestionIndex);
+      expect(intervalControl.valid).toBeTrue();
+
+      component.getControl(dnsQuestionIndex).setValue('No');
+      fixture.detectChanges();
+
+      expect(
+        compiled.querySelector(`[id="${intervalQuestionIndex}-group"]`)
+      ).toBeNull();
+      expect(intervalControl.valid).toBeTrue();
+    });
+
+    it('should show and require dependent question when parent is "Yes"', () => {
+      component.getControl(dnsQuestionIndex).setValue('Yes');
+      fixture.detectChanges();
+
+      const label = compiled.querySelector(
+        `#field-label-${intervalQuestionIndex}`
+      ) as HTMLLabelElement;
+      const input = compiled.querySelector(
+        `input[id="${intervalQuestionIndex}-group"]`
+      ) as HTMLInputElement;
+      const hint = input
+        .closest('mat-form-field')
+        ?.querySelector('mat-hint') as HTMLElement;
+
+      expect(label).not.toBeNull();
+      expect(accessibleText(label)).toBe('What is the DNS query interval?');
+      expect(
+        label
+          .querySelector('.field-required-marker')
+          ?.getAttribute('aria-hidden')
+      ).toBe('true');
+      expect(input).not.toBeNull();
+      expect(input.required).toBeTrue();
+      expect(input.getAttribute('aria-required')).toBe('true');
+      expect(hint.textContent?.trim()).toBe('e.g., 60 seconds, 5 minutes');
+
+      const intervalControl = component.getControl(intervalQuestionIndex);
+      expect(intervalControl.invalid).toBeTrue();
+      expect(intervalControl.hasError('required')).toBeTrue();
+
+      intervalControl.setValue('   ');
+      expect(intervalControl.hasError('required')).toBeTrue();
+
+      intervalControl.setValue('60 seconds');
+      expect(intervalControl.valid).toBeTrue();
+    });
+
+    it('should hide, clear, and remove validation from dependent question when parent changes to "No"', () => {
+      const dnsControl = component.getControl(dnsQuestionIndex);
+      const intervalControl = component.getControl(intervalQuestionIndex);
+
+      dnsControl.setValue('Yes');
+      intervalControl.setValue('5 minutes');
+      intervalControl.markAsTouched();
+      fixture.detectChanges();
+
+      expect(
+        compiled.querySelector(`input[id="${intervalQuestionIndex}-group"]`)
+      ).not.toBeNull();
+
+      dnsControl.setValue('No');
+      fixture.detectChanges();
+
+      expect(
+        compiled.querySelector(`input[id="${intervalQuestionIndex}-group"]`)
+      ).toBeNull();
+      expect(intervalControl.value).toBe('');
+      expect(intervalControl.valid).toBeTrue();
+      expect(intervalControl.touched).toBeFalse();
+
+      dnsControl.setValue('Yes');
+      fixture.detectChanges();
+
+      expect(intervalControl.value).toBe('');
+      expect(intervalControl.invalid).toBeTrue();
+      expect(intervalControl.touched).toBeFalse();
+    });
+  });
 });

@@ -460,25 +460,34 @@ class TestOrchestrator:
     title = f"{manufacturer} {model}"
     bs = BeautifulSoup(html, "html.parser")
     div_profile = bs.find("div", class_="device-profile-content")
-    if div_profile is not None:
-      for item in report_json["device"]["device_profile"]:
-        question = item["question"]
-        answer = item["answer"]
-        # Find the question div with exact text match for 'q'
-        question_div = div_profile.find(
-          "div",
-          class_="device-profile-question",
-          string=question
+    if div_profile is not None and "device_profile" in report_json["device"]:
+      for existing_row in div_profile.find_all(
+        "div", class_="device-profile-row"
+      ):
+        existing_row.decompose()
+      for idx, item in enumerate(report_json["device"]["device_profile"], 1):
+        row_div = bs.new_tag("div", attrs={"class": "device-profile-row"})
+        number_div = bs.new_tag("div", attrs={"class": "device-profile-number"})
+        number_div.string = f"{idx}."
+        question_div = bs.new_tag(
+          "div", attrs={"class": "device-profile-question"}
         )
-        if question_div:
-          # Find the next sibling answer div
-          answer_div = question_div.find_next_sibling(
-            "div",
-            class_="device-profile-answer"
-          )
-          if answer_div:
-            # Update the answer text with 'a'
-            answer_div.string = answer
+        question_div.string = str(item.get("question", ""))
+        answer_div = bs.new_tag("div", attrs={"class": "device-profile-answer"})
+        answer = item.get("answer", "")
+        if isinstance(answer, list):
+          ul = bs.new_tag("ul", style="padding-left: 20px")
+          for entry in answer:
+            li = bs.new_tag("li")
+            li.string = str(entry)
+            ul.append(li)
+          answer_div.append(ul)
+        elif answer is not None:
+          answer_div.string = str(answer)
+        row_div.append(number_div)
+        row_div.append(question_div)
+        row_div.append(answer_div)
+        div_profile.append(row_div)
     h3 = bs.find("h3", class_="header-info-device")
     if h3:
       h3.string = title

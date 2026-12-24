@@ -105,3 +105,57 @@ def test_test_pack_get_test_packs_sorted():
   assert len(pack_names) >= 2
   # Pilot Assessment before Device Qualification
   assert pack_names == ["Pilot Assessment", "Device Qualification"]
+
+
+def test_update_html_report_adds_and_removes_conditional_questions(
+    orchestrator,
+):
+  """Updating HTML report adds new rows and removes hidden conditional rows."""
+  initial_html = (
+      '<div class="device-profile-content">'
+      '<div class="device-profile-head">'
+      '<div class="device-profile-head-question">Question</div>'
+      '<div class="device-profile-head-answer">Answer</div>'
+      "</div>"
+      '<div class="device-profile-row">'
+      '<div class="device-profile-number">1.</div>'
+      '<div class="device-profile-question">'
+      "Does the device send DNS queries?</div>"
+      '<div class="device-profile-answer">No</div>'
+      "</div>"
+      "</div>"
+  )
+
+  report_yes = MagicMock()
+  report_yes.to_json.return_value = {
+      "device": {
+          "manufacturer": "Acme",
+          "model": "Sensor",
+          "device_profile": [
+              {"question": "Does the device send DNS queries?",
+               "answer": "Yes"},
+              {"question": "What is the DNS query interval?",
+               "answer": "60 seconds"},
+          ],
+      }
+  }
+  updated_html = orchestrator._update_html_report(report_yes, initial_html)
+  assert "What is the DNS query interval?" in updated_html
+  assert "60 seconds" in updated_html
+  assert "2." in updated_html
+
+  report_no = MagicMock()
+  report_no.to_json.return_value = {
+      "device": {
+          "manufacturer": "Acme",
+          "model": "Sensor",
+          "device_profile": [
+              {"question": "Does the device send DNS queries?",
+               "answer": "No"},
+          ],
+      }
+  }
+  cleared_html = orchestrator._update_html_report(report_no, updated_html)
+  assert "Does the device send DNS queries?" in cleared_html
+  assert "What is the DNS query interval?" not in cleared_html
+  assert "60 seconds" not in cleared_html
