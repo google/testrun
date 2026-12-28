@@ -13,6 +13,7 @@ This page covers the following topics:
 - [Testing](#testing)
   - [Start Testrun](#start-testrun)
   - [Test your device](#test-your-device)
+- [Settings](/docs/settings.md)
 - [Additional Configuration Options](/docs/additional_config.md)
 - [Troubleshooting](#troubleshooting)
 - [Review the report](#review-the-report)
@@ -95,7 +96,7 @@ This is where you physically plug in the ethernet cables to your hardware: PC, I
 Follow these steps to test your IoT device:
 
 1. Open Testrun by navigating  to [http://localhost:8080](http://localhost:8080/) in your browser.
-2. Select the **Settings** menu in the top-right corner. It will open the **General** tab by default. Then select your network interfaces. You can change the settings at any time.
+2. Select the **Settings** menu in the top-right corner. It will open the **General** tab by default. Then select your network interfaces. You can change the settings whenever a test run is not active. For details on all options—including per-module log levels and timeouts—see the [Settings guide](/docs/settings.md).
      ![Settings menu button](/docs/ui/getstarted-settings-menu.png)
 3. Select  the **Certificates** tab (Settings menu), then upload your local CA certificates for TLS server testing.
      ![Certificates menu button](/docs/ui/getstarted-certificates-menu.png)

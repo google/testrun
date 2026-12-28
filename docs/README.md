@@ -4,6 +4,7 @@
 
 -  [Get started](/docs/get_started.md)
     -  [Run on a virtual machine](/docs/virtual_machine.md)
+    -  [Settings](/docs/settings.md)
 -  [Network](/docs/network/README.md)
     -  [Network addresses](/docs/network/addresses.md)
     -  [Add a new network service](/docs/network/add_new_service.md)
