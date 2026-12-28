@@ -1,7 +1,8 @@
 # Additional Configuration Options
 
-Some configuration options are available but not exposed through the user interface and requires direct access. 
-Modification of various configuration files is necessary to access these options.
+> **Note:** Per-module log levels and preset timeouts can now be configured directly in the web UI under **Settings > General > Test Modules Configuration**. See the [Settings guide](/docs/settings.md) for instructions. Use the manual steps below if you prefer to edit `local/system.json` directly or need a custom timeout value outside the UI presets.
+
+Some configuration options can also be set directly by modifying `local/system.json`.
 
 ## Override test module timeout at the system level 
 
@@ -82,7 +83,7 @@ set the log_level property for:
         }
       }
       ```
-Valid options for modifying the log level are: INFO, DEBUG, WARNING, ERROR.
+Valid options for modifying the log level are: DEBUG, INFO, WARNING, ERROR, CRITICAL.
 
 Before log_level options:
 ```
